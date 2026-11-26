@@ -487,7 +487,9 @@ export function useFinancialData({
     });
     const timer = setInterval(reload, 5000);
     const error = (event: Event) => {
-      onShowToast((event as CustomEvent<string>).detail);
+      const detail = (event as CustomEvent<string>).detail;
+      lastErrorRef.current = detail || "";
+      onShowToast(detail);
       setTimeout(reload, 150);
     };
     const onApiError = (event: Event) => {
@@ -505,13 +507,17 @@ export function useFinancialData({
       window.removeEventListener("financial-api-error", onApiError);
     };
   }, [userId, reload, restoreCachedSnapshot]);
+  const lastErrorRef = useRef<string>("");
   const execute = async (
     operation: Promise<boolean>,
     message = "تغییرات روی سرور ذخیره شد.",
   ) => {
+    lastErrorRef.current = "";
     const ok = await operation;
     if (!ok) {
-      onShowToast("ذخیره تأیید نشد؛ داده‌ها از سرور دوباره خوانده می‌شوند.");
+      if (!lastErrorRef.current) {
+        onShowToast("ذخیره تأیید نشد؛ داده‌ها از سرور دوباره خوانده می‌شوند.");
+      }
       await reload();
       return false;
     }
@@ -792,9 +798,30 @@ export function useFinancialData({
     );
   const handleUpdateUser = (id: string, updates: Partial<AppUser>) => {
     const user = users.find((u) => u.id === id);
-    return user
-      ? execute(serverApi.saveUser({ ...user, ...updates }))
-      : Promise.resolve(false);
+    if (!user) return Promise.resolve(false);
+    const { password: _oldPassword, ...baseUser } = user;
+    const merged: AppUser = {
+      ...baseUser,
+      ...updates,
+      ...(updates.password ? { password: updates.password } : {}),
+    };
+    const rawFull = (merged.fullName || "").trim();
+    const parts = rawFull ? rawFull.split(/\s+/) : [];
+    const firstName = (merged.firstName || "").trim() || parts[0] || "کاربر";
+    const lastName =
+      (merged.lastName || "").trim() ||
+      (parts.length > 1 ? parts.slice(1).join(" ") : firstName);
+    const fullName = rawFull || `${firstName} ${lastName}`.trim();
+    const roleTitle = (merged.roleTitle || "").trim() || "کاربر سامانه";
+    return execute(
+      serverApi.saveUser({
+        ...merged,
+        firstName,
+        lastName,
+        fullName,
+        roleTitle,
+      }),
+    );
   };
   const handleDeleteUser = (id: string) => execute(serverApi.deleteUser(id));
   const handleChangePassword = async (

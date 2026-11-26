@@ -18,6 +18,21 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
+      dedupe: ['react', 'react-dom'],
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'lucide-react',
+        'recharts',
+        'jalaali-js',
+        '@supabase/supabase-js',
+        'xlsx',
+      ],
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',

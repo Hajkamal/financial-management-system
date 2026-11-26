@@ -5,25 +5,25 @@ import {
   MobileBottomNav,
   TAB_META
 } from './components/Navbar';
-const DashboardView = lazy(() => import('./components/DashboardView').then(module => ({ default: module.DashboardView })));
-const TransactionsView = lazy(() => import('./components/TransactionsView').then(module => ({ default: module.TransactionsView })));
-const SalaryMatrixView = lazy(() => import('./components/SalaryMatrixView').then(module => ({ default: module.SalaryMatrixView })));
-const EmployeesView = lazy(() => import('./components/EmployeesView').then(module => ({ default: module.EmployeesView })));
-const MembersView = lazy(() => import('./components/MembersView').then(module => ({ default: module.MembersView })));
-const LoansView = lazy(() => import('./components/LoansView').then(module => ({ default: module.LoansView })));
-const FiscalYearsView = lazy(() => import('./components/FiscalYearsView').then(module => ({ default: module.FiscalYearsView })));
-const UsersView = lazy(() => import('./components/UsersView').then(module => ({ default: module.UsersView })));
+import { DashboardView } from './components/DashboardView';
+import { TransactionsView } from './components/TransactionsView';
+import { SalaryMatrixView } from './components/SalaryMatrixView';
+import { EmployeesView } from './components/EmployeesView';
+import { MembersView } from './components/MembersView';
+import { LoansView } from './components/LoansView';
+import { FiscalYearsView } from './components/FiscalYearsView';
+import { UsersView } from './components/UsersView';
 const UserAccessManagement = lazy(() => import('./components/UserAccessManagement').then(module => ({ default: module.UserAccessManagement })));
-const BankAccountsView = lazy(() => import('./components/BankAccountsView').then(module => ({ default: module.BankAccountsView })));
-const AiAssistantView = lazy(() => import('./components/AiAssistantView').then(module => ({ default: module.AiAssistantView })));
-const VatReportsView = lazy(() => import('./components/VatReportsView').then(module => ({ default: module.VatReportsView })));
-const ExportExcelModal = lazy(() => import('./components/ExportExcelModal').then(module => ({ default: module.ExportExcelModal })));
-const TransactionModal = lazy(() => import('./components/TransactionModal').then(module => ({ default: module.TransactionModal })));
-const BackupModal = lazy(() => import('./components/BackupModal').then(module => ({ default: module.BackupModal })));
-const ChangePasswordModal = lazy(() => import('./components/ChangePasswordModal').then(module => ({ default: module.ChangePasswordModal })));
+import { BankAccountsView } from './components/BankAccountsView';
+import { AiAssistantView } from './components/AiAssistantView';
+import { VatReportsView } from './components/VatReportsView';
+import { ExportExcelModal } from './components/ExportExcelModal';
+import { TransactionModal } from './components/TransactionModal';
+import { BackupModal } from './components/BackupModal';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { AuthScreen } from './components/AuthScreen';
-const JournalView = lazy(() => import('./components/JournalView').then(module => ({ default: module.JournalView })));
-const GeneralLedgerView = lazy(() => import('./components/GeneralLedgerView').then(module => ({ default: module.GeneralLedgerView })));
+import { JournalView } from './components/JournalView';
+import { GeneralLedgerView } from './components/GeneralLedgerView';
 
 import { 
   ActiveTab, 

@@ -881,11 +881,22 @@ const UserModal: React.FC<UserModalProps> = ({
   userToEdit,
   onSave,
 }) => {
-  const [firstName, setFirstName] = useState(userToEdit?.firstName || "");
-  const [lastName, setLastName] = useState(userToEdit?.lastName || "");
+  const fallbackNames = useMemo(() => {
+    const rawFull = (userToEdit?.fullName || "").trim();
+    const parts = rawFull ? rawFull.split(/\s+/) : [];
+    const first = (userToEdit?.firstName || "").trim() || parts[0] || "";
+    const last =
+      (userToEdit?.lastName || "").trim() ||
+      (parts.length > 1 ? parts.slice(1).join(" ") : first);
+    return { first, last };
+  }, [userToEdit]);
+
+  const [firstName, setFirstName] = useState(fallbackNames.first);
+  const [lastName, setLastName] = useState(fallbackNames.last);
   const [email, setEmail] = useState(userToEdit?.email || "");
   const [password, setPassword] = useState("");
   const [showModalPassword, setShowModalPassword] = useState(false);
+  const [formError, setFormError] = useState("");
   const [roleTitle, setRoleTitle] = useState(
     userToEdit?.roleTitle || "کارشناس حسابداری",
   );
@@ -914,14 +925,12 @@ const UserModal: React.FC<UserModalProps> = ({
       setPermissions(preset);
 
       // Suggest suitable title
-      if (!userToEdit) {
-        if (newRole === "super_admin") setRoleTitle("مدیر ارشد سامانه");
-        else if (newRole === "finance_manager") setRoleTitle("مدیر مالی");
-        else if (newRole === "accountant")
-          setRoleTitle("کارشناس حسابداری و ثبت اسناد");
-        else if (newRole === "viewer")
-          setRoleTitle("ناظر و حسابرس (فقط خواندنی)");
-      }
+      if (newRole === "super_admin") setRoleTitle("مدیر ارشد سامانه");
+      else if (newRole === "finance_manager") setRoleTitle("مدیر مالی");
+      else if (newRole === "accountant")
+        setRoleTitle("کارشناس حسابداری و ثبت اسناد");
+      else if (newRole === "viewer")
+        setRoleTitle("ناظر و حسابرس (فقط خواندنی)");
     }
   };
 
@@ -938,23 +947,26 @@ const UserModal: React.FC<UserModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError("");
     const cleanFirst = firstName.trim();
     const cleanLast = lastName.trim();
-    const cleanEmail = normalizeEmail(email);
-    const cleanPassword = normalizePassword(password);
+    const cleanEmail = userToEdit
+      ? normalizeEmail(userToEdit.email)
+      : normalizeEmail(email);
+    const cleanPassword = userToEdit ? "" : normalizePassword(password);
     const cleanPhone = toEnglishDigits(phone).trim() || undefined;
 
     if (!cleanFirst || !cleanLast) {
-      alert("لطفاً نام و نام خانوادگی را وارد نمایید.");
+      setFormError("لطفاً نام و نام خانوادگی را وارد نمایید.");
       return;
     }
     if (!cleanEmail) {
-      alert("لطفاً نشانی ایمیل را وارد نمایید.");
+      setFormError("لطفاً نشانی ایمیل را وارد نمایید.");
       return;
     }
     if (!userToEdit && (!cleanPassword || cleanPassword.length < 12)) {
-      alert(
-        "لطفاً برای کاربر جدید یک کلمه عبور با حداقل ۱۲ کاراکتر وارد نمایید.",
+      setFormError(
+        "لطفاً برای کاربر جدید یک کلمه عبور با حداقل ۱۲ کاراکتر (شامل حروف بزرگ، کوچک و عدد) وارد نمایید.",
       );
       return;
     }
@@ -966,7 +978,7 @@ const UserModal: React.FC<UserModalProps> = ({
       lastName: cleanLast,
       fullName,
       email: cleanEmail,
-      ...(cleanPassword ? { password: cleanPassword } : {}),
+      ...(!userToEdit && cleanPassword ? { password: cleanPassword } : {}),
       role,
       roleTitle: roleTitle.trim() || "کاربر سامانه",
       status,
@@ -1010,6 +1022,12 @@ const UserModal: React.FC<UserModalProps> = ({
           onSubmit={handleSubmit}
           className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 text-xs"
         >
+          {formError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-xs">
+              {formError}
+            </div>
+          )}
+
           {/* First & Last Name */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -1053,7 +1071,7 @@ const UserModal: React.FC<UserModalProps> = ({
                   type="email"
                   required
                   dir="ltr"
-                  disabled={isSuperAdminEmail}
+                  disabled={Boolean(userToEdit)}
                   placeholder="name@company.com"
                   value={email}
                   onChange={(e) => setEmail(toEnglishDigits(e.target.value))}
@@ -1062,38 +1080,49 @@ const UserModal: React.FC<UserModalProps> = ({
               </div>
             </div>
 
-            <div>
-              <label className="block text-slate-700 font-semibold mb-1.5">
-                کلمه عبور ورود به سامانه *
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 absolute right-3 top-3 text-slate-400" />
-                <input
-                  type={showModalPassword ? "text" : "password"}
-                  required
-                  dir="ltr"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(toEnglishDigits(e.target.value))}
-                  className="w-full pr-10 pl-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 font-mono text-left"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowModalPassword(!showModalPassword)}
-                  className="absolute left-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
-                  title={showModalPassword ? "مخفی کردن" : "نمایش کلمه عبور"}
-                >
-                  {showModalPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
-                </button>
+            {!userToEdit ? (
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1.5">
+                  کلمه عبور ورود به سامانه *
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute right-3 top-3 text-slate-400" />
+                  <input
+                    type={showModalPassword ? "text" : "password"}
+                    required
+                    dir="ltr"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(toEnglishDigits(e.target.value))}
+                    className="w-full pr-10 pl-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 font-mono text-left"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowModalPassword(!showModalPassword)}
+                    className="absolute left-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    title={showModalPassword ? "مخفی کردن" : "نمایش کلمه عبور"}
+                  >
+                    {showModalPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  حداقل ۱۲ کاراکتر (حروف بزرگ، کوچک و عدد). اعداد فارسی خودکار به انگلیسی تبدیل می‌شوند.
+                </span>
               </div>
-              <span className="text-[10px] text-slate-400 mt-1 block">
-                اعداد فارسی یا عربی به طور خودکار به انگلیسی تبدیل می‌شوند.
-              </span>
-            </div>
+            ) : (
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1.5">
+                  کلمه عبور ورود به سامانه
+                </label>
+                <div className="px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-slate-600 text-[11px] leading-relaxed">
+                  تغییر رمز عبور به دلایل امنیتی از ویرایش دسترسی‌ها جداست. برای تغییر رمز از دکمه کلید (تغییر رمز) روی کارت کاربر استفاده کنید.
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Job Title & Phone */}
