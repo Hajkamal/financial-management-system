@@ -1,5 +1,5 @@
 import type { BackupAuthProof } from './backupReauth';
-import { apiFetch, backupReadWithProof, setServerRevision, getServerRevision, sessionRequest } from "./request";
+import { apiFetch, backupReadWithProof, setServerRevision, sessionRequest } from "./request";
 /**
  * کلاینت ارتباط بلادرنگ با دیتابیس متمرکز سرور
  * تضمین می‌کند اطلاعات وارد شده در تمامی مرورگرها، دستگاه‌ها و برای کلیه کاربران یکپارچه و به روز باشد.
@@ -46,13 +46,18 @@ const getHeaders = () => ({ "Content-Type": "application/json" });
 export const serverApi = {
   // دریافت تمامی داده‌ها از دیتابیس سرور.
   // Returns the string 'unchanged' when the server reports 304 Not Modified (revision has not moved).
-  async getFinancialData(): Promise<ServerFullData | "unchanged" | null> {
+  // Important: If-None-Match must reflect the revision of the snapshot actually loaded into UI state,
+  // NOT request.ts's write concurrency revision (which advances immediately after POST/DELETE).
+  async getFinancialData(options?: {
+    ifNoneMatch?: number;
+    force?: boolean;
+  }): Promise<ServerFullData | "unchanged" | null> {
     try {
-      const currentRevision = getServerRevision();
+      const etag = options?.force ? undefined : options?.ifNoneMatch;
       const res = await apiFetch("/api/financial-data", {
         headers: {
           ...getHeaders(),
-          ...(currentRevision !== undefined ? { "If-None-Match": String(currentRevision) } : {}),
+          ...(etag !== undefined ? { "If-None-Match": String(etag) } : {}),
         },
       });
       if (res.status === 304) return "unchanged";

@@ -437,10 +437,16 @@ export function useFinancialData({
       /* quota or privacy mode: caching is best-effort */
     }
   }, []);
-  const reload = useCallback(async () => {
+  const loadedSnapshotRevisionRef = useRef<number | undefined>(undefined);
+  const reloadSeqRef = useRef(0);
+  const reload = useCallback(async (force = false) => {
     if (!userId || hasPendingWrites()) return false;
-    const snapshot = await serverApi.getFinancialData();
-    if (liveUser.current !== userId || hasPendingWrites()) return false;
+    const reqSeq = ++reloadSeqRef.current;
+    const snapshot = await serverApi.getFinancialData({
+      ifNoneMatch: loadedSnapshotRevisionRef.current,
+      force,
+    });
+    if (liveUser.current !== userId || hasPendingWrites() || reqSeq !== reloadSeqRef.current) return false;
     if (snapshot === 'unchanged') {
       // 304: data and revision are identical; keep connection state without any re-render churn.
       setIsCloudConnected(true);
@@ -452,6 +458,7 @@ export function useFinancialData({
       setCloudError((prev) => prev || 'عدم دسترسی به داده‌های مالی از سرور.');
       return false;
     }
+    loadedSnapshotRevisionRef.current = snapshot.revision;
     setData(snapshot);
     saveCachedSnapshot(userId, snapshot);
     setIsCloudConnected(true);
@@ -464,6 +471,8 @@ export function useFinancialData({
     return true;
   }, [userId, saveCachedSnapshot]);
   useEffect(() => {
+    loadedSnapshotRevisionRef.current = undefined;
+    reloadSeqRef.current++;
     setData(d=>({...d,users:[],fiscalYears:[],transactions:[],employees:[],salaryMatrix:[],members:[],loans:[],bankAccounts:[],vatInvoices:[],serviceTariffs:[],syncLogs:[],customCategories:INITIAL_CUSTOM_CATEGORIES,companyLogo:null}));
     setIsCloudConnected(false);
     setCloudError(null);
@@ -482,15 +491,19 @@ export function useFinancialData({
     setIsCloudLoading(true);
     // Show the last good snapshot of this session immediately; the fetch below refreshes it.
     restoreCachedSnapshot(userId);
-    reload().finally(() => {
+    reload(true).finally(() => {
       if (!cancelled) setIsCloudLoading(false);
     });
-    const timer = setInterval(reload, 5000);
+    const timer = setInterval(() => {
+      void reload();
+    }, 5000);
     const error = (event: Event) => {
       const detail = (event as CustomEvent<string>).detail;
       lastErrorRef.current = detail || "";
       onShowToast(detail);
-      setTimeout(reload, 150);
+      setTimeout(() => {
+        void reload(true);
+      }, 150);
     };
     const onApiError = (event: Event) => {
       const msg = (event as CustomEvent<string>).detail;
@@ -518,10 +531,10 @@ export function useFinancialData({
       if (!lastErrorRef.current) {
         onShowToast("ذخیره تأیید نشد؛ داده‌ها از سرور دوباره خوانده می‌شوند.");
       }
-      await reload();
+      await reload(true);
       return false;
     }
-    await reload();
+    await reload(true);
     onShowToast(message);
     return true;
   };
@@ -830,7 +843,7 @@ export function useFinancialData({
     currentPassword: string,
   ) => {
     await serverApi.changePassword(userId, newPassword, currentPassword);
-    await reload();
+    await reload(true);
     onShowToast("رمز عبور تغییر کرد و نشست‌های قبلی باطل شدند.");
   };
   const handleSaveVatInvoice = (invoice: VatInvoice) => {
@@ -937,7 +950,7 @@ export function useFinancialData({
       onShowToast(result.error || "بازیابی ناموفق بود");
       throw new Error(result.error || "بازیابی ناموفق بود");
     }
-    await reload();
+    await reload(true);
     onShowToast(
       "بکاپ با حفظ تمام سال‌ها بازیابی شد؛ حساب‌های کاربری تغییر نکردند.",
     );
@@ -960,7 +973,7 @@ export function useFinancialData({
     message:
       "ارسال snapshot مرورگر غیرفعال است؛ عملیات ثبت معمولی را استفاده کنید.",
   });
-  const handlePullAllDataFromServer = reload;
+  const handlePullAllDataFromServer = useCallback(() => reload(true), [reload]);
   const fetchSyncLogs = async () => {
     setIsLoadingSyncLogs(true);
     try {

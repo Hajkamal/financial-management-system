@@ -1,3 +1,4 @@
+import { applyNormalizedTrustProxy } from './server-security/trust-proxy-bootstrap';
 import express from 'express';
 import { app } from './serverApp';
 import { createServer as createViteServer } from 'vite';
@@ -6,8 +7,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
-
 dotenv.config();
+applyNormalizedTrustProxy(app);
 const root = path.dirname(fileURLToPath(import.meta.url));
 async function startServer() {
   const distIndex = path.join(root, 'dist', 'index.html');
