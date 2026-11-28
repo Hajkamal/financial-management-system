@@ -6,6 +6,7 @@ export function setSessionVerificationPending(value:boolean){
  if(value&&!sessionVerificationPending){generation++;revision=undefined;}
  sessionVerificationPending=value;
 }
+export const isSessionVerificationPending=()=>sessionVerificationPending;
 export const hasPendingWrites=()=>pending>0;
 export const getSessionGeneration=()=>generation;
 export function clearRequestState(){revision=undefined;identity=null;sessionVerificationPending=false;generation++;}

@@ -1,6 +1,6 @@
 import { resolveTransactionCategories } from '../utils/transactionCategories';
 import { ServerFullData } from "../lib/serverApi";
-import { hasPendingWrites } from "../lib/request";
+import { hasPendingWrites, isSessionVerificationPending } from "../lib/request";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   FinancialTransaction,
@@ -439,25 +439,48 @@ export function useFinancialData({
   }, []);
   const loadedSnapshotRevisionRef = useRef<number | undefined>(undefined);
   const reloadSeqRef = useRef(0);
+  const inFlightReloadCountRef = useRef(0);
+  const activeReloadIsBackgroundRef = useRef(false);
+  const consecutivePollFailuresRef = useRef(0);
   const reload = useCallback(async (force = false) => {
-    if (!userId || hasPendingWrites()) return false;
+    if (!userId || hasPendingWrites() || isSessionVerificationPending()) return false;
+    if (!force) {
+      if (inFlightReloadCountRef.current > 0) return false;
+      if (typeof document !== 'undefined' && document.hidden) return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    }
+    const isBackgroundPoll = !force && loadedSnapshotRevisionRef.current !== undefined;
     const reqSeq = ++reloadSeqRef.current;
-    const snapshot = await serverApi.getFinancialData({
-      ifNoneMatch: loadedSnapshotRevisionRef.current,
-      force,
-    });
+    inFlightReloadCountRef.current += 1;
+    activeReloadIsBackgroundRef.current = isBackgroundPoll;
+    let snapshot: ServerFullData | "unchanged" | null = null;
+    try {
+      snapshot = await serverApi.getFinancialData({
+        ifNoneMatch: loadedSnapshotRevisionRef.current,
+        force,
+      });
+    } finally {
+      inFlightReloadCountRef.current = Math.max(0, inFlightReloadCountRef.current - 1);
+      if (reqSeq === reloadSeqRef.current) {
+        activeReloadIsBackgroundRef.current = false;
+      }
+    }
     if (liveUser.current !== userId || hasPendingWrites() || reqSeq !== reloadSeqRef.current) return false;
     if (snapshot === 'unchanged') {
       // 304: data and revision are identical; keep connection state without any re-render churn.
+      consecutivePollFailuresRef.current = 0;
       setIsCloudConnected(true);
       setCloudError(null);
       return true;
     }
     if (!snapshot) {
+      if (isSessionVerificationPending()) return false;
+      if (isBackgroundPoll && consecutivePollFailuresRef.current < 3) return false;
       setIsCloudConnected(false);
       setCloudError((prev) => prev || 'عدم دسترسی به داده‌های مالی از سرور.');
       return false;
     }
+    consecutivePollFailuresRef.current = 0;
     loadedSnapshotRevisionRef.current = snapshot.revision;
     setData(snapshot);
     saveCachedSnapshot(userId, snapshot);
@@ -472,6 +495,7 @@ export function useFinancialData({
   }, [userId, saveCachedSnapshot]);
   useEffect(() => {
     loadedSnapshotRevisionRef.current = undefined;
+    consecutivePollFailuresRef.current = 0;
     reloadSeqRef.current++;
     setData(d=>({...d,users:[],fiscalYears:[],transactions:[],employees:[],salaryMatrix:[],members:[],loans:[],bankAccounts:[],vatInvoices:[],serviceTariffs:[],syncLogs:[],customCategories:INITIAL_CUSTOM_CATEGORIES,companyLogo:null}));
     setIsCloudConnected(false);
@@ -494,9 +518,16 @@ export function useFinancialData({
     reload(true).finally(() => {
       if (!cancelled) setIsCloudLoading(false);
     });
+    // Calm background sync (20s while tab is visible); own writes still refresh immediately.
     const timer = setInterval(() => {
       void reload();
-    }, 5000);
+    }, 20000);
+    const onVisible = () => {
+      if (!document.hidden) void reload();
+    };
+    const onOnline = () => {
+      void reload();
+    };
     const error = (event: Event) => {
       const detail = (event as CustomEvent<string>).detail;
       lastErrorRef.current = detail || "";
@@ -507,15 +538,26 @@ export function useFinancialData({
     };
     const onApiError = (event: Event) => {
       const msg = (event as CustomEvent<string>).detail;
+      if (isSessionVerificationPending()) return;
+      if (activeReloadIsBackgroundRef.current) {
+        consecutivePollFailuresRef.current += 1;
+        if (consecutivePollFailuresRef.current < 3) return;
+      } else {
+        consecutivePollFailuresRef.current = 3;
+      }
       setCloudError(msg);
       setIsCloudConnected(false);
       onShowToast(msg);
     };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
     window.addEventListener("financial-error", error);
     window.addEventListener("financial-api-error", onApiError);
     return () => {
       cancelled = true;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
       window.removeEventListener("financial-error", error);
       window.removeEventListener("financial-api-error", onApiError);
     };
