@@ -122,9 +122,9 @@ function audit(db: any, req: express.Request, action: string, details = "") {
     deviceInfo: "authenticated session",
   });
 }
-async function commit(db: any, req: express.Request, action: string) {
+async function commit(db: any, req: express.Request, action: string, before?: any) {
   audit(db, req, action);
-  (await saveDatabase(db, db.revision, req.actor));
+  (await saveDatabase(db, db.revision, req.actor, before));
 }
 function revision(req: express.Request, db: any) {
   const raw = req.get("If-Match");
@@ -522,6 +522,8 @@ app.post("/api/financial-data/atomic", async (req, res, next) => {
   try {
     const db = (await loadDatabase());
     revision(req, db);
+    // Pristine copy for the encrypted pre-change backup; avoids a second full snapshot.
+    const before = structuredClone(db);
     const ops = req.body.operations;
     if (!Array.isArray(ops) || !ops.length || ops.length > 10000)
       fail("عملیات نامعتبر است");
@@ -544,7 +546,7 @@ app.post("/api/financial-data/atomic", async (req, res, next) => {
       put(db, key, op.data, req);
     }
     validateRelations(db);
-    (await commit(db, req, "atomic_operation"));
+    (await commit(db, req, "atomic_operation", before));
     res.json({ success: true, revision: db.revision });
   } catch (e) {
     next(e);

@@ -53,14 +53,15 @@ export function encryptBackup(data:unknown) {
   const bytes=Buffer.concat([cipher.update(canonical(data),'utf8'),cipher.final()]);
   return JSON.stringify({v:1,iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),data:bytes.toString('base64')});
 }
-export async function saveDatabase(db:ServerDatabase,expectedRevision:number,actor:any) {
+// `before` lets a caller that already holds the pristine snapshot skip a second full dump.
+export async function saveDatabase(db:ServerDatabase,expectedRevision:number,actor:any,before?:ServerDatabase) {
   validateRelations(db);
-  const before=await loadDatabase();
-  if(before.revision!==expectedRevision) fail('اطلاعات تغییر کرده است؛ دوباره دریافت کنید.',409);
+  const base=before??await loadDatabase();
+  if(base.revision!==expectedRevision) fail('اطلاعات تغییر کرده است؛ دوباره دریافت کنید.',409);
   const log=db.syncLogs.at(-1);
   const {data,error}=await adminClient().rpc('commit_financial_snapshot',{
     p_data:snapshotToRows(db),p_expected_revision:expectedRevision,p_actor_auth_id:actor.authUserId,
-    p_actor_stamp:actor.profileStamp,p_encrypted_backup:encryptBackup(before),p_audit:log
+    p_actor_stamp:actor.profileStamp,p_encrypted_backup:encryptBackup(base),p_audit:log
   });
   if(error) fail(error.code==='40001'?'نسخه داده تغییر کرده است؛ دوباره دریافت کنید.':error.code==='42501'?'مجوز یا وضعیت حساب تغییر کرده است.':'ذخیره اطلاعات و بکاپ در Supabase انجام نشد.',error.code==='40001'?409:error.code==='42501'?403:503);
   db.revision=Number(data);db.lastUpdated=new Date().toISOString();

@@ -563,6 +563,20 @@ export function useFinancialData({
     };
   }, [userId, reload, restoreCachedSnapshot]);
   const lastErrorRef = useRef<string>("");
+  // The write is already durable on the server; the full snapshot refresh runs behind the
+  // caller so the modal can close immediately. Missed attempts (a poll holding the lock)
+  // are retried briefly so the view still converges without a manual reload.
+  const refreshInBackground = useCallback(
+    (attempts = 4) => {
+      const run = (left: number) => {
+        void reload(true).then((ok) => {
+          if (!ok && left > 1) window.setTimeout(() => run(left - 1), 300);
+        });
+      };
+      run(attempts);
+    },
+    [reload],
+  );
   const execute = async (
     operation: Promise<boolean>,
     message = "تغییرات روی سرور ذخیره شد.",
@@ -576,13 +590,47 @@ export function useFinancialData({
       await reload(true);
       return false;
     }
-    await reload(true);
     onShowToast(message);
+    refreshInBackground();
     return true;
   };
+  const ATOMIC_RESOURCE_KEYS: Record<string, string> = {
+    transaction: "transactions",
+    "salary-cell": "salaryMatrix",
+    loan: "loans",
+    "vat-invoice": "vatInvoices",
+  };
+  // Apply confirmed ops locally so records derived from the transaction list (e.g. the
+  // salary cell of a just-saved salary payment) never read a pre-write list.
+  const applyConfirmedOps = (
+    ops: { resource: string; data: any; action?: "save" | "delete" }[],
+  ) =>
+    setData((prev: any) => {
+      const next: any = { ...prev };
+      for (const op of ops) {
+        const key = ATOMIC_RESOURCE_KEYS[op.resource];
+        if (!key) continue;
+        const list = Array.isArray(next[key]) ? [...next[key]] : [];
+        if (op.action === "delete") {
+          next[key] = list.filter((r: any) => r.id !== op.data?.id);
+          continue;
+        }
+        const index = list.findIndex((r: any) => r.id === op.data?.id);
+        if (index >= 0) list[index] = { ...list[index], ...op.data };
+        else list.push(op.data);
+        next[key] = list;
+      }
+      return next;
+    });
   const atomic = (
     ops: { resource: string; data: any; action?: "save" | "delete" }[],
-  ) => execute(serverApi.atomic(ops));
+  ) => {
+    const result = execute(serverApi.atomic(ops));
+    void result.then((ok) => {
+      if (ok) applyConfirmedOps(ops);
+    });
+    return result;
+  };
   function salaryOps(
     txs: FinancialTransaction[],
     changed: FinancialTransaction,
