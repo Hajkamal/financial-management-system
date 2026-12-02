@@ -8,7 +8,7 @@ const authScreen = await fs.readFile('src/components/AuthScreen.tsx', 'utf8');
 const clientApi = await fs.readFile('src/lib/userAccessApi.ts', 'utf8');
 
 test('user access UI is wired into the admin users tab', () => {
-  assert.match(app, /const UserAccessManagement = lazy\(\(\) => import\('\.\/components\/UserAccessManagement'\)/);
+  assert.match(app, /const UserAccessManagement = lazyWithRetry\(\(\) => import\('\.\/components\/UserAccessManagement'\)/);
   assert.match(app, /<UserAccessManagement/);
   assert.match(app, /currentAppUser\.permissions\.canManageUsers && \(/);
 });

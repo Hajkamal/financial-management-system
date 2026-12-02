@@ -1,29 +1,34 @@
-import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { 
   Sidebar,
   TopHeader,
   MobileBottomNav,
   TAB_META
 } from './components/Navbar';
-import { DashboardView } from './components/DashboardView';
-import { TransactionsView } from './components/TransactionsView';
-import { SalaryMatrixView } from './components/SalaryMatrixView';
-import { EmployeesView } from './components/EmployeesView';
-import { MembersView } from './components/MembersView';
-import { LoansView } from './components/LoansView';
-import { FiscalYearsView } from './components/FiscalYearsView';
-import { UsersView } from './components/UsersView';
-const UserAccessManagement = lazy(() => import('./components/UserAccessManagement').then(module => ({ default: module.UserAccessManagement })));
-import { BankAccountsView } from './components/BankAccountsView';
-import { AiAssistantView } from './components/AiAssistantView';
-import { VatReportsView } from './components/VatReportsView';
-import { ExportExcelModal } from './components/ExportExcelModal';
-import { TransactionModal } from './components/TransactionModal';
-import { BackupModal } from './components/BackupModal';
-import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { AuthScreen } from './components/AuthScreen';
-import { JournalView } from './components/JournalView';
-import { GeneralLedgerView } from './components/GeneralLedgerView';
+import { lazyWithRetry } from './lib/lazyWithRetry';
+
+// Split the tabs and modals into their own chunks: the entry bundle stays small and
+// only the screen the user opens is downloaded. lazyWithRetry covers the stale-chunk
+// case after a deployment (see src/lib/lazyWithRetry.ts).
+const DashboardView = lazyWithRetry(() => import('./components/DashboardView').then(module => ({ default: module.DashboardView })));
+const TransactionsView = lazyWithRetry(() => import('./components/TransactionsView').then(module => ({ default: module.TransactionsView })));
+const SalaryMatrixView = lazyWithRetry(() => import('./components/SalaryMatrixView').then(module => ({ default: module.SalaryMatrixView })));
+const EmployeesView = lazyWithRetry(() => import('./components/EmployeesView').then(module => ({ default: module.EmployeesView })));
+const MembersView = lazyWithRetry(() => import('./components/MembersView').then(module => ({ default: module.MembersView })));
+const LoansView = lazyWithRetry(() => import('./components/LoansView').then(module => ({ default: module.LoansView })));
+const FiscalYearsView = lazyWithRetry(() => import('./components/FiscalYearsView').then(module => ({ default: module.FiscalYearsView })));
+const UsersView = lazyWithRetry(() => import('./components/UsersView').then(module => ({ default: module.UsersView })));
+const UserAccessManagement = lazyWithRetry(() => import('./components/UserAccessManagement').then(module => ({ default: module.UserAccessManagement })));
+const BankAccountsView = lazyWithRetry(() => import('./components/BankAccountsView').then(module => ({ default: module.BankAccountsView })));
+const AiAssistantView = lazyWithRetry(() => import('./components/AiAssistantView').then(module => ({ default: module.AiAssistantView })));
+const VatReportsView = lazyWithRetry(() => import('./components/VatReportsView').then(module => ({ default: module.VatReportsView })));
+const JournalView = lazyWithRetry(() => import('./components/JournalView').then(module => ({ default: module.JournalView })));
+const GeneralLedgerView = lazyWithRetry(() => import('./components/GeneralLedgerView').then(module => ({ default: module.GeneralLedgerView })));
+const ExportExcelModal = lazyWithRetry(() => import('./components/ExportExcelModal').then(module => ({ default: module.ExportExcelModal })));
+const TransactionModal = lazyWithRetry(() => import('./components/TransactionModal').then(module => ({ default: module.TransactionModal })));
+const BackupModal = lazyWithRetry(() => import('./components/BackupModal').then(module => ({ default: module.BackupModal })));
+const ChangePasswordModal = lazyWithRetry(() => import('./components/ChangePasswordModal').then(module => ({ default: module.ChangePasswordModal })));
 
 import { 
   ActiveTab, 
