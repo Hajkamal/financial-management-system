@@ -1,0 +1,27 @@
+import {test,before,after} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createRequire} from 'node:module';import {build} from 'esbuild';import express from 'express';import {PGlite} from '@electric-sql/pglite';import {fileURLToPath} from 'node:url';
+// Guards the deployment order: the app must keep saving normally on a database where
+// supabase-fast-writes.sql has not been applied yet.
+const root=fileURLToPath(new URL('../',import.meta.url)),require=createRequire(import.meta.url),tmp=root+'tests/.tmp-fallback.cjs';
+const id='11111111-1111-4111-8111-111111111111',token=Buffer.from('{}').toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:id,iat:Math.floor(Date.now()/1000),amr:[{method:'password',timestamp:Math.floor(Date.now()/1000)}]})).toString('base64url')+'.synthetic_signature_for_tests_only';
+const params={get_server_snapshot:[],consume_api_quota:[],commit_financial_snapshot:['p_data','p_expected_revision','p_actor_auth_id','p_actor_stamp','p_encrypted_backup','p_audit']};
+let db,provider,server,url,queue=Promise.resolve();
+const listen=app=>new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
+const snap=async()=>(await db.query('SELECT public.get_server_snapshot() p')).rows[0].p;
+async function call(path='',{method='GET',body,revision}={}){const headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'};if(revision!==undefined)headers['If-Match']=String(revision);const r=await fetch(url+'/api/financial-data'+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,data:await r.json()};}
+const tx={id:'fallback',type:'income',category:'other',title:'Test',amount:50,year:1405,month:1,day:1,dateString:'1405/01/01'};
+before(async()=>{
+ db=new PGlite();await db.exec(fs.readFileSync(root+'tests/schema-fixture.sql','utf8'));
+ await db.exec(`INSERT INTO auth.users(id) VALUES('${id}');INSERT INTO public.app_users(id,email,first_name,last_name,full_name,role,role_title,status) VALUES('a','admin@example.invalid','Admin','Test','Admin Test','super_admin','Admin','active');INSERT INTO public.fiscal_years(year,title,start_date,end_date,is_closed) VALUES(1405,'Current','1405/01/01','1405/12/29',false);`);
+ await db.exec(fs.readFileSync(root+'supabase-security-hardening.sql','utf8'));
+ await db.exec(`UPDATE public.app_users SET auth_user_id='${id}' WHERE id='a'`);
+ const mock=express();mock.use(express.json());
+ mock.get('/auth/v1/user',(req,res)=>req.get('Authorization')==='Bearer '+token?res.json({id,email:'admin@example.invalid',user_metadata:{},app_metadata:{},aud:'authenticated'}):res.status(401).json({message:'invalid JWT'}));
+ mock.post('/rest/v1/rpc/:name',(req,res)=>{const run=async()=>{let begun=false;try{const keys=params[req.params.name];if(!keys)return res.status(404).json({code:'PGRST202',message:'Could not find the function public.'+req.params.name+' in the schema cache'});const secret=req.get('apikey')==='synthetic-private';if(!secret&&req.get('Authorization')!=='Bearer '+token)return res.status(401).json({code:'42501'});await db.exec('BEGIN');begun=true;await db.exec('SET LOCAL ROLE '+(secret?'service_role':'authenticated'));await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)",[secret?'':id]);const args=keys.map(k=>typeof req.body[k]==='object'&&req.body[k]!==null?JSON.stringify(req.body[k]):req.body[k]);const x=await db.query(`SELECT public.${req.params.name}(${keys.map((_,i)=>'$'+(i+1)).join(',')}) p`,args);await db.exec('COMMIT');begun=false;res.json(x.rows[0].p);}catch(e){if(begun)await db.exec('ROLLBACK');res.status(400).json({code:e.code||'XX000',message:e.message});}};queue=queue.then(run).catch(()=>{});});
+ mock.get('/rest/v1/app_users',(req,res)=>{const run=async()=>{try{if(req.get('apikey')!=='synthetic-private')return res.status(401).json({code:'42501'});const x=await db.query('SELECT * FROM public.app_users WHERE auth_user_id=$1::uuid LIMIT 1',[String(req.query.auth_user_id||'').slice(3)]);res.json(x.rows);}catch(e){res.status(400).json({code:e.code||'XX000',message:e.message});}};queue=queue.then(run).catch(()=>{});});
+ provider=await listen(mock);
+ Object.assign(process.env,{SUPABASE_URL:'http://127.0.0.1:'+provider.address().port,SUPABASE_ANON_KEY:'synthetic-public',SUPABASE_SECRET_KEY:'synthetic-private',BACKUP_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),FINANCIAL_WRITES_ENABLED:'true',APP_URL:'http://127.0.0.1'});
+ const out=await build({entryPoints:[root+'serverApp.ts'],bundle:true,platform:'node',format:'cjs',packages:'external',write:false});fs.writeFileSync(tmp,out.outputFiles[0].text);server=await listen(require(tmp).app);url='http://127.0.0.1:'+server.address().port;
+});
+after(async()=>{await new Promise(r=>server?.close(r));await new Promise(r=>provider?.close(r));await db?.close();if(fs.existsSync(tmp))fs.unlinkSync(tmp);});
+test('without the fast-write migration a save still commits and takes a backup',async()=>{const s=await snap();const r=await call('/transaction',{method:'POST',revision:s.revision,body:tx});assert.equal(r.status,200,JSON.stringify(r.data));const after=await snap();assert.equal(after.revision,s.revision+1);assert.equal(after.transactions.length,1);assert.equal((await db.query('SELECT count(*)::int n FROM app_private.financial_backups')).rows[0].n,1);});
+test('without the fast-write migration reads still work',async()=>{const r=await call();assert.equal(r.status,200);assert.equal(r.data.data.transactions.length,1);});

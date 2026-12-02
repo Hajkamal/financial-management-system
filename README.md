@@ -192,6 +192,7 @@ Review and run the SQL files **in order** on a dedicated Supabase project:
 1. `supabase-migration.sql` — schema and base tables.
 2. `supabase-security-hardening.sql` — RLS, RPCs, triggers, audit and backup support.
 3. `supabase-user-access-management.sql` — access-management functions.
+4. `supabase-fast-writes.sql` — optional performance path: lean write snapshots and periodic (rather than per-save) encrypted backups. Safe to skip: the API falls back to the classic path until it is applied.
 
 Then connect your first administrator explicitly:
 

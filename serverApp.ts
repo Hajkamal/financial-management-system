@@ -122,9 +122,9 @@ function audit(db: any, req: express.Request, action: string, details = "") {
     deviceInfo: "authenticated session",
   });
 }
-async function commit(db: any, req: express.Request, action: string, before?: any) {
+async function commit(db: any, req: express.Request, action: string, before?: any, opts?: { backup?: boolean }) {
   audit(db, req, action);
-  (await saveDatabase(db, db.revision, req.actor, before));
+  (await saveDatabase(db, db.revision, req.actor, before, opts ?? { backup: db.backupDue !== false }));
 }
 function revision(req: express.Request, db: any) {
   const raw = req.get("If-Match");
@@ -224,7 +224,7 @@ app.get('/api/financial-data/readiness', async (req,res,next)=>{
   const probe={kind:'configuration-check',nonce:randomBytes(16).toString('hex')};
   const encrypted=encryptBackup(probe);
   if(canonical(decryptBackup(encrypted))!==canonical(probe))fail('بررسی رمزنگاری بکاپ ناموفق است.',503);
-  const db=await loadDatabase();
+  const db=await loadDatabase({ logs: false });
   res.json({readsReady:true,backupEncryptionReady:true,writesEnabled:process.env.FINANCIAL_WRITES_ENABLED==='true',revision:db.revision});
  }catch(e){next(e);}
 });
@@ -298,15 +298,15 @@ for (const [endpoint, [key, permission]] of Object.entries(definitions) as [
   app.post("/api/financial-data/" + endpoint, async (req, res, next) => {
     try {
       object(req.body);
-      requirePermission(
-        req,
-        key === "transactions"
-          ? (await loadDatabase()).transactions.some((t) => t.id === req.body.id)
+      if (key !== "transactions") requirePermission(req, permission);
+      const db = (await loadDatabase({ logs: false }));
+      if (key === "transactions")
+        requirePermission(
+          req,
+          db.transactions.some((t) => t.id === req.body.id)
             ? "canEditTransactions"
-            : "canCreateTransactions"
-          : permission,
-      );
-      const db = (await loadDatabase());
+            : "canCreateTransactions",
+        );
       revision(req, db);
       put(db, key, req.body, req);
       validateRelations(db);
@@ -318,11 +318,11 @@ for (const [endpoint, [key, permission]] of Object.entries(definitions) as [
   });
   app.delete("/api/financial-data/" + endpoint + "/:id", async (req, res, next) => {
     try {
-      const db = (await loadDatabase());
+      const db = (await loadDatabase({ logs: false }));
       revision(req, db);
       removeRecord(db, key, req.params.id, req);
       validateRelations(db);
-      (await commit(db, req, "delete_" + key));
+      (await commit(db, req, "delete_" + key, undefined, { backup: true }));
       res.json({ success: true, revision: db.revision });
     } catch (e) {
       next(e);
@@ -337,7 +337,7 @@ app.post("/api/financial-data/transactions", async (req, res, next) => {
       !req.actor.permissions?.canEditTransactions
     )
       fail("مجوز ثبت یا ویرایش ندارید", 403);
-    const db = (await loadDatabase());
+    const db = (await loadDatabase({ logs: false }));
     revision(req, db);
     if (
       !Array.isArray(req.body.transactions) ||
@@ -355,7 +355,7 @@ app.post("/api/financial-data/transactions", async (req, res, next) => {
 app.post("/api/financial-data/salary-matrix-batch", async (req, res, next) => {
   try {
     requirePermission(req, "canManageSalaryMatrix");
-    const db = (await loadDatabase());
+    const db = (await loadDatabase({ logs: false }));
     revision(req, db);
     if (!Array.isArray(req.body.items)) fail("آرایه حقوق نامعتبر است");
     for (const row of req.body.items) put(db, "salaryMatrix", row, req);
@@ -369,7 +369,7 @@ app.post("/api/financial-data/salary-matrix-batch", async (req, res, next) => {
 app.post("/api/financial-data/custom-categories", async (req, res, next) => {
   try {
     requirePermission(req, "canEditTransactions");
-    const db = (await loadDatabase());
+    const db = (await loadDatabase({ logs: false }));
     revision(req, db);
     if (!Array.isArray(req.body.customCategories))
       fail("دسته‌بندی نامعتبر است");
@@ -385,7 +385,7 @@ app.post("/api/financial-data/custom-categories", async (req, res, next) => {
 app.post("/api/financial-data/company-logo", async (req, res, next) => {
   try {
     requirePermission(req, "canManageUsers");
-    const db = (await loadDatabase());
+    const db = (await loadDatabase({ logs: false }));
     revision(req, db);
     const logo = req.body.companyLogo;
     if (
@@ -413,8 +413,8 @@ app.get("/api/financial-data/sync-logs", async (req, res, next) => {
 app.post("/api/financial-data/sync-log", async (req, res, next) => {
   try {
     requirePermission(req, "canBackupRestore");
-    const db = (await loadDatabase());
-    (await commit(db, req, "client_sync_request"));
+    const db = (await loadDatabase({ logs: false }));
+    (await commit(db, req, "client_sync_request", undefined, { backup: false }));
     res.json({ success: true, revision: db.revision });
   } catch (e) {
     next(e);
@@ -432,7 +432,7 @@ app.get("/api/financial-data/backup", async (req, res, next) => {
   try {
     requirePermission(req, "canBackupRestore");
     recentAuth(req);
-    const db = (await loadDatabase());
+    const db = (await loadDatabase({ logs: false }));
     const { users, syncLogs, ...data } = db;
     const manifest = {
       format: "financial-backup-v3",
@@ -461,7 +461,7 @@ app.post("/api/financial-data/restore", async (req, res, next) => {
   try {
     requirePermission(req, "canBackupRestore");
     recentAuth(req);
-    const db = (await loadDatabase());
+    const db = (await loadDatabase({ logs: false }));
     revision(req, db);
     if (req.body.confirm !== "RESTORE") fail("تأیید بازیابی لازم است");
     const backup = req.body.backup;
@@ -496,7 +496,7 @@ app.post("/api/financial-data/restore", async (req, res, next) => {
       db.fiscalYears[0]?.year ||
       1405;
     db.companyLogo = data.companyLogo ?? db.companyLogo;
-    (await commit(db, req, "restore_backup"));
+    (await commit(db, req, "restore_backup", undefined, { backup: true }));
     res.json({ success: true, revision: db.revision });
   } catch (e) {
     next(e);
@@ -506,12 +506,12 @@ app.post("/api/financial-data/reset", async (req, res, next) => {
   try {
     requirePermission(req, "canBackupRestore");
     recentAuth(req);
-    const before = (await loadDatabase());
+    const before = (await loadDatabase({ logs: false }));
     revision(req, before);
     if (req.body.confirm !== "RESET") fail("تأیید بازنشانی لازم است");
     const db = before;
     for (const key of ["transactions","employees","salaryMatrix","members","loans","bankAccounts","vatInvoices","serviceTariffs"]) db[key]=[];
-    (await commit(db, req, "reset_financial_data"));
+    (await commit(db, req, "reset_financial_data", undefined, { backup: true }));
     res.json({ success: true, revision: db.revision });
   } catch (e) {
     next(e);
@@ -520,13 +520,15 @@ app.post("/api/financial-data/reset", async (req, res, next) => {
 // One commit for cross-record operations. Every operation is permission-checked.
 app.post("/api/financial-data/atomic", async (req, res, next) => {
   try {
-    const db = (await loadDatabase());
+    const db = (await loadDatabase({ logs: false }));
     revision(req, db);
-    // Pristine copy for the encrypted pre-change backup; avoids a second full snapshot.
-    const before = structuredClone(db);
     const ops = req.body.operations;
     if (!Array.isArray(ops) || !ops.length || ops.length > 10000)
       fail("عملیات نامعتبر است");
+    // A backup is kept for destructive batches and at most every few minutes; routine saves
+    // skip the upload. The pristine copy is only cloned when a backup will actually be sent.
+    const backup = ops.some((op: any) => op.action === "delete") || db.backupDue !== false;
+    const before = backup ? structuredClone(db) : undefined;
     for (const op of ops) {
       const def = definitions[op.resource];
       if (!def) fail("منبع نامعتبر است");
@@ -546,7 +548,7 @@ app.post("/api/financial-data/atomic", async (req, res, next) => {
       put(db, key, op.data, req);
     }
     validateRelations(db);
-    (await commit(db, req, "atomic_operation", before));
+    (await commit(db, req, "atomic_operation", before, { backup }));
     res.json({ success: true, revision: db.revision });
   } catch (e) {
     next(e);
