@@ -10,7 +10,7 @@
     "preview": "tsx server.ts",
     "clean": "node -e \"const fs = require('fs'); ['dist', 'server.js'].forEach(p => { if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true }); });\"",
     "lint": "tsc --noEmit",
-    "test:security": "node --test tests/*.test.mjs"
+    "test:security": "node --test --test-concurrency=1 tests/*.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
