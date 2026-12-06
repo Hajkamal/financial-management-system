@@ -54,6 +54,7 @@ import {
   exportTransactionsToExcel
 } from '../utils/formatters';
 import { INITIAL_CUSTOM_CATEGORIES } from '../data/initialData';
+import { isPassThroughTransaction } from '../utils/financialMetrics';
 import { PersianDatePicker } from './PersianDatePicker';
 import { AmountInput } from './AmountInput';
 import { parseJalaliDateString, getTodayJalali, compareTransactionsByDate } from '../utils/jalali';
@@ -101,6 +102,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     return () => clearTimeout(id);
   }, [searchTerm]);
   const [typeFilter, setTypeFilter] = useState<'all' | TransactionType>('all');
+  const [natureFilter, setNatureFilter] = useState<'all' | 'operating' | 'pass_through'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [subCategoryFilter, setSubCategoryFilter] = useState<string>('all');
   const [monthFilter, setMonthFilter] = useState<string>('all');
@@ -147,6 +149,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     return transactions.filter(t => {
       if (t.year !== selectedYear) return false;
       if (typeFilter !== 'all' && t.type !== typeFilter) return false;
+      if (natureFilter === 'operating' && isPassThroughTransaction(t)) return false;
+      if (natureFilter === 'pass_through' && !isPassThroughTransaction(t)) return false;
       if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
       if (subCategoryFilter !== 'all' && t.subCategory !== subCategoryFilter) return false;
       if (monthFilter !== 'all') {
@@ -212,6 +216,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     transactions, 
     selectedYear, 
     typeFilter, 
+    natureFilter, 
     categoryFilter, 
     subCategoryFilter, 
     monthFilter, 
@@ -288,6 +293,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const handleResetFilters = () => {
     setSearchTerm('');
     setTypeFilter('all');
+    setNatureFilter('all');
     setCategoryFilter('all');
     setSubCategoryFilter('all');
     setMonthFilter('all');
@@ -305,6 +311,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     let count = 0;
     if (searchTerm.trim()) count++;
     if (typeFilter !== 'all') count++;
+    if (natureFilter !== 'all') count++;
     if (categoryFilter !== 'all') count++;
     if (subCategoryFilter !== 'all') count++;
     if (monthFilter !== 'all') count++;
@@ -314,11 +321,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     if (minAmount !== '' && Number(minAmount) > 0) count++;
     if (maxAmount !== '' && Number(maxAmount) > 0) count++;
     return count;
-  }, [searchTerm, typeFilter, categoryFilter, subCategoryFilter, monthFilter, creatorFilter, startDate, endDate, minAmount, maxAmount]);
+  }, [searchTerm, typeFilter, natureFilter, categoryFilter, subCategoryFilter, monthFilter, creatorFilter, startDate, endDate, minAmount, maxAmount]);
 
-  // Totals for filtered records
-  const totalIncome = filtered.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-  const totalExpense = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+  // Totals for filtered records. Custodial/pass-through money is excluded from income,
+  // expense and balance because it is not the company's money.
+  const counted = filtered.filter(t => !isPassThroughTransaction(t));
+  const passThroughRows = filtered.filter(isPassThroughTransaction);
+  const totalIncome = counted.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const totalExpense = counted.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
   const balance = totalIncome - totalExpense;
 
   return (
@@ -481,6 +491,38 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             >
               <ArrowUpRight className="w-3.5 h-3.5" />
               <span>فقط هزینه‌ها (-)</span>
+            </button>
+          </div>
+
+          {/* Nature Segmented Control: operating vs custodial/pass-through */}
+          <div className="inline-flex p-1 bg-slate-100 rounded-xl text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setNatureFilter('all')}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                natureFilter === 'all' ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              همه ماهیت‌ها
+            </button>
+            <button
+              type="button"
+              onClick={() => setNatureFilter('operating')}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                natureFilter === 'operating' ? 'bg-slate-800 text-white font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              بدون امانی
+            </button>
+            <button
+              type="button"
+              onClick={() => setNatureFilter('pass_through')}
+              className={`flex items-center gap-1 px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                natureFilter === 'pass_through' ? 'bg-teal-600 text-white font-bold shadow-2xs' : 'text-teal-700 hover:bg-teal-50'
+              }`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>امانی</span>
             </button>
           </div>
 
@@ -954,6 +996,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             }`}>
               تراز: {formatCurrency(balance, currencyMode)}
             </span>
+            {passThroughRows.length > 0 && (
+              <span
+                className="font-bold px-2.5 py-1 rounded-lg text-xs bg-teal-50 text-teal-700 border border-teal-200"
+                title="وجوه امانی در سرجمع درآمد، هزینه و تراز محاسبه نمی‌شوند"
+              >
+                امانی (خارج از جمع): {toPersianDigits(passThroughRows.length)} سند
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -1008,6 +1058,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       <span className="font-bold text-[10px] mr-1">
                         ({t.memberPayoutType === 'salary' ? 'حقوق' : 'سود'})
                       </span>
+                    )}
+                    {isPassThroughTransaction(t) && (
+                      <span className="font-bold text-[9px] bg-teal-600 text-white px-1 rounded">امانی</span>
                     )}
                   </span>
                 );
@@ -1138,6 +1191,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           <span className="font-bold text-[10px] mr-1">
                             ({t.memberPayoutType === 'salary' ? 'حقوق کارکرد ماهانه' : 'برداشت سود سهام'})
                           </span>
+                        )}
+                        {isPassThroughTransaction(t) && (
+                          <span className="font-bold text-[9px] bg-teal-600 text-white px-1 rounded">امانی</span>
                         )}
                       </span>
                     );

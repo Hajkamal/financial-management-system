@@ -34,6 +34,7 @@ import {
   exportToExcel 
 } from '../utils/formatters';
 import { AmountInput } from './AmountInput';
+import { isPassThroughTransaction } from '../utils/financialMetrics';
 
 interface FiscalYearsViewProps {
   fiscalYears: FiscalYear[];
@@ -109,8 +110,9 @@ export const FiscalYearsView: React.FC<FiscalYearsViewProps> = ({
 
     fiscalYears.forEach(fy => {
       const yearTxs = transactions.filter(t => t.year === fy.year);
-      const income = yearTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-      const expense = yearTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      const countedTxs = yearTxs.filter(t => !isPassThroughTransaction(t));
+      const income = countedTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+      const expense = countedTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
       stats[fy.year] = {
         income,
         expense,

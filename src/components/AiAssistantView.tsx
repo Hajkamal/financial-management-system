@@ -1,4 +1,4 @@
-import {financialSummary,OPERATING_RESULT_NOTE} from '../utils/financialMetrics';
+import {financialSummary,isPassThroughTransaction,OPERATING_RESULT_NOTE} from '../utils/financialMetrics';
 import {completedMonthBaseline} from '../utils/cashFlow';
 import {getTodayJalali} from '../utils/jalali';
 import { supabase } from '../lib/supabase';
@@ -184,7 +184,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
 
       // Monthly breakdown for all 12 months
       const monthlyBreakdown = PERSIAN_MONTHS.map((m) => {
-        const monthTxs = yearTransactions.filter((tx) => tx.month === m.num);
+        const monthTxs = yearTransactions.filter((tx) => tx.month === m.num && !isPassThroughTransaction(tx));
         const inc = monthTxs.filter((tx) => tx.type === 'income').reduce((s, tx) => s + (tx.amount || 0), 0);
         const exp = monthTxs.filter((tx) => tx.type === 'expense').reduce((s, tx) => s + (tx.amount || 0), 0);
         return `${m.name}: درآمد ${safeFmt(inc)} ریال، هزینه ${safeFmt(exp)} ریال، تراز ${safeFmt(inc - exp)} ریال (${monthTxs.length} سند)`;
@@ -193,7 +193,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       // Income categories
       const incomeByCategory: Record<string, number> = {};
       yearTransactions
-        .filter((tx) => tx.type === 'income')
+        .filter((tx) => tx.type === 'income' && !isPassThroughTransaction(tx))
         .forEach((tx) => {
           incomeByCategory[tx.category] = (incomeByCategory[tx.category] || 0) + (tx.amount || 0);
         });
@@ -201,7 +201,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       // Expense categories
       const expenseByCategory: Record<string, number> = {};
       yearTransactions
-        .filter((tx) => tx.type === 'expense')
+        .filter((tx) => tx.type === 'expense' && !isPassThroughTransaction(tx))
         .forEach((tx) => {
           expenseByCategory[tx.category] = (expenseByCategory[tx.category] || 0) + (tx.amount || 0);
         });
@@ -223,12 +223,12 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
         });
 
       // Top transactions
-      const topExpenses = [...yearTransactions.filter((tx) => tx.type === 'expense')]
+      const topExpenses = [...yearTransactions.filter((tx) => tx.type === 'expense' && !isPassThroughTransaction(tx))]
         .sort((a, b) => (b.amount || 0) - (a.amount || 0))
         .slice(0, 5)
         .map((tx) => `- ${tx.title} (${tx.dateString}): ${safeFmt(tx.amount)} ریال [${tx.category}]`);
 
-      const topIncomes = [...yearTransactions.filter((tx) => tx.type === 'income')]
+      const topIncomes = [...yearTransactions.filter((tx) => tx.type === 'income' && !isPassThroughTransaction(tx))]
         .sort((a, b) => (b.amount || 0) - (a.amount || 0))
         .slice(0, 5)
         .map((tx) => `- ${tx.title} (${tx.dateString}): ${safeFmt(tx.amount)} ریال [${tx.category}]`);
@@ -381,7 +381,7 @@ ${memTxs.map((t) => `- **${t.title}** (${t.dateString}): **${formatCurrency(t.am
     // ۳. بررسی اختصاصی درباره ماه مشخص
     const matchedMonth = PERSIAN_MONTHS.find((m) => q.includes(m.name));
     if (matchedMonth) {
-      const monthTxs = yearTransactions.filter((tx) => tx.month === matchedMonth.num);
+      const monthTxs = yearTransactions.filter((tx) => tx.month === matchedMonth.num && !isPassThroughTransaction(tx));
       const mIncome = monthTxs.filter((tx) => tx.type === 'income').reduce((s, tx) => s + tx.amount, 0);
       const mExpense = monthTxs.filter((tx) => tx.type === 'expense').reduce((s, tx) => s + tx.amount, 0);
       const mBalance = mIncome - mExpense;
@@ -518,7 +518,7 @@ ${runwayMonths==='نامشخص'?'برای ارزیابی پوشش نقدی، ت�
 
     // 4. Questions about Basina platform / Revenue streams
     if (q.includes('درآمد') || q.includes('فروش') || q.includes('باسینا') || q.includes('تریاژ') || q.includes('نوبت') || q.includes('سود')) {
-      const incomeTxs = yearTransactions.filter((tx) => tx.type === 'income');
+      const incomeTxs = yearTransactions.filter((tx) => tx.type === 'income' && !isPassThroughTransaction(tx));
       const basinaTxs = incomeTxs.filter((tx) => tx.category === 'sale_basina');
       const basinaTotal = basinaTxs.reduce((s, tx) => s + tx.amount, 0);
 
@@ -549,7 +549,7 @@ ${Object.entries(subcatMap).map(([sub, amt]) => {
     // 5. Questions about Cost Reduction & Savings
     if (q.includes('کاهش هزینه') || q.includes('صرفه جویی') || q.includes('صرفه‌جویی') || q.includes('بهینه') || q.includes('هزینه') || q.includes('صرفه')) {
       const expenseByCategory: Record<string, number> = {};
-      yearTransactions.filter((tx) => tx.type === 'expense').forEach((tx) => {
+      yearTransactions.filter((tx) => tx.type === 'expense' && !isPassThroughTransaction(tx)).forEach((tx) => {
         expenseByCategory[tx.category] = (expenseByCategory[tx.category] || 0) + tx.amount;
       });
 
@@ -573,8 +573,8 @@ ${sortedExpenses.slice(0, 5).map(([cat, amt], idx) => {
 
     // 7. Questions about Top / Largest Transactions
     if (q.includes('بزرگترین') || q.includes('سنگین ترین') || q.includes('سنگین‌ترین') || q.includes('بیشترین') || q.includes('عمده')) {
-      const topExp = [...yearTransactions.filter((tx) => tx.type === 'expense')].sort((a, b) => b.amount - a.amount).slice(0, 5);
-      const topInc = [...yearTransactions.filter((tx) => tx.type === 'income')].sort((a, b) => b.amount - a.amount).slice(0, 5);
+      const topExp = [...yearTransactions.filter((tx) => tx.type === 'expense' && !isPassThroughTransaction(tx))].sort((a, b) => b.amount - a.amount).slice(0, 5);
+      const topInc = [...yearTransactions.filter((tx) => tx.type === 'income' && !isPassThroughTransaction(tx))].sort((a, b) => b.amount - a.amount).slice(0, 5);
 
       return `### 🏆 بزرگ‌ترین اسناد مالی ثبت‌شده در سال ${toPersianDigits(selectedYear)}
 

@@ -53,6 +53,7 @@ import {
   classifyPersonTransaction
 } from '../utils/formatters';
 import { INITIAL_CUSTOM_CATEGORIES } from '../data/initialData';
+import { isPassThroughCategoryId } from '../utils/passThroughCategories';
 import { AmountInput } from './AmountInput';
 import { PersianDatePicker } from './PersianDatePicker';
 import { CategoryManagerModal } from './CategoryManagerModal';
@@ -81,6 +82,8 @@ interface TransactionModalProps {
   onDeleteSubCategory?: (categoryId: string, subCategoryId: string) => void;
   onResetCategoriesToDefaults?: () => void;
   onReconcileCategoriesWithSystemDefaults?: () => void;
+  initialType?: TransactionType;
+  initialCategory?: string;
 }
 
 export const TransactionModal: React.FC<TransactionModalProps> = ({
@@ -105,13 +108,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   onDeleteSubCategory,
   onResetCategoriesToDefaults,
   onReconcileCategoriesWithSystemDefaults,
+  initialType,
+  initialCategory,
 }) => {
   const today = getTodayJalali();
-  const [type, setType] = useState<TransactionType>(editingTransaction ? editingTransaction.type : 'expense');
+  const [type, setType] = useState<TransactionType>(editingTransaction ? editingTransaction.type : (initialType || 'expense'));
   const [category, setCategory] = useState<string>(
     editingTransaction 
       ? editingTransaction.category 
-      : (type === 'income' ? 'sale_basina' : 'salary')
+      : (initialCategory || (type === 'income' ? 'sale_basina' : 'salary'))
   );
   const [subCategory, setSubCategory] = useState<string>(editingTransaction?.subCategory || '');
   const [amount, setAmount] = useState<string>(editingTransaction ? editingTransaction.amount.toString() : '');
@@ -173,8 +178,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       setSalaryYear(tx.salaryYear || tx.year);
     } else {
       const cur = getTodayJalali();
-      const defaultType: TransactionType = 'expense';
-      const defaultCat = customCategories.find(c => c.type === defaultType)?.id || 'salary';
+      const defaultType: TransactionType = initialType || 'expense';
+      const initialMatch = initialCategory
+        ? customCategories.find(c => c.id === initialCategory && c.type === defaultType)
+        : undefined;
+      const defaultCat = initialMatch?.id
+        || customCategories.find(c => c.type === defaultType)?.id
+        || (defaultType === 'income' ? 'sale_basina' : 'salary');
       const defaultSubs = customCategories.find(c => c.id === defaultCat)?.subCategories;
 
       setType(defaultType);
@@ -207,7 +217,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     setIsInlineEditingSub(false);
     setInlineEditSubName('');
     setIsCategoryManagerOpen(false);
-  }, [selectedYear, customCategories]);
+  }, [selectedYear, customCategories, initialType, initialCategory]);
 
   // همگام‌سازی و ریست قطعی هنگام باز شدن مودال یا تغییر سند مورد ویرایش
   useEffect(() => {
@@ -687,6 +697,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                         </option>
                       ))}
                     </select>
+                  )}
+                  {isPassThroughCategoryId(category) && (
+                    <p className="mt-1.5 text-[10px] leading-relaxed text-teal-800 bg-teal-50 border border-teal-200 rounded-lg px-2 py-1.5">
+                      این سند «امانی/غیرمالکی» است: در دفتر و مانده بانک ثبت می‌شود،
+                      ولی در سرجمع درآمد، هزینه و سود محاسبه نمی‌شود.
+                    </p>
                   )}
                 </div>
 
@@ -1294,9 +1310,19 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   type="text"
                   value={recipientOrPayer}
                   onChange={(e) => setRecipientOrPayer(e.target.value)}
+                  list="recipient-suggestions"
                   placeholder="مثلاً زرین‌پال / تیم علیزاده / ابر آروان"
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                 />
+                <datalist id="recipient-suggestions">
+                  {Array.from(new Set([
+                    ...employees.map(e => e.name),
+                    ...members.map(m => m.name),
+                    ...transactions.map(t => t.recipientOrPayer || ''),
+                  ].filter(Boolean))).map(name => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
               </div>
 
               <div>

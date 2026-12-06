@@ -19,6 +19,7 @@ import {
   ExpenseCategory,
   PersianMonthNumber,
 } from '../types';
+import { isPassThroughCategoryId } from './passThroughCategories';
 
 // ==========================================
 // سرفصل حساب‌ها (Chart of Accounts)
@@ -104,6 +105,14 @@ const EXPENSE_ACCOUNT_MAP: Record<ExpenseCategory, { debitCode: string; creditCo
   ads_basina:           { debitCode: '5201', creditCode: '1102' },
 };
 
+/** نگاشت وجوه امانی: پول دیگران به حساب بدهی/طلب می‌رود، نه درآمد یا هزینه */
+const PASS_THROUGH_ACCOUNT_MAP: Record<string, { debitCode: string; creditCode: string }> = {
+  custodial_receipt:    { debitCode: '1102', creditCode: '2101' }, // بانک / بدهی به صاحبان وجوه
+  custodial_settlement: { debitCode: '2101', creditCode: '1102' }, // تسویه بدهی امانی از بانک
+  staff_loan_grant:     { debitCode: '1103', creditCode: '1102' }, // طلب از کارمند / بانک
+  staff_loan_repayment: { debitCode: '1102', creditCode: '1103' }, // بانک / کاهش طلب از کارمند
+};
+
 /** پیدا کردن تعریف حساب با کد */
 export function getAccountByCode(code: string): AccountDefinition | undefined {
   return CHART_OF_ACCOUNTS.find(a => a.code === code);
@@ -166,9 +175,12 @@ export function generateJournalEntries(
 function transactionToJournalEntry(tx: FinancialTransaction): JournalEntry {
   _entryCounter++;
   const lines: JournalEntryLine[] = [];
+  const passThroughMapping = isPassThroughCategoryId(tx.category)
+    ? PASS_THROUGH_ACCOUNT_MAP[tx.category]
+    : undefined;
   
   if (tx.type === 'income') {
-    const mapping = (INCOME_ACCOUNT_MAP as any)[tx.category] || { debitCode: '1102', creditCode: '4202' };
+    const mapping = passThroughMapping || (INCOME_ACCOUNT_MAP as any)[tx.category] || { debitCode: '1102', creditCode: '4202' };
     const debitAccount = getAccountByCode(mapping.debitCode);
     const creditAccount = getAccountByCode(mapping.creditCode);
     
@@ -189,7 +201,7 @@ function transactionToJournalEntry(tx: FinancialTransaction): JournalEntry {
       description: tx.title,
     });
   } else {
-    const mapping = (EXPENSE_ACCOUNT_MAP as any)[tx.category] || { debitCode: '5203', creditCode: '1102' };
+    const mapping = passThroughMapping || (EXPENSE_ACCOUNT_MAP as any)[tx.category] || { debitCode: '5203', creditCode: '1102' };
     const debitAccount = getAccountByCode(mapping.debitCode);
     const creditAccount = getAccountByCode(mapping.creditCode);
     

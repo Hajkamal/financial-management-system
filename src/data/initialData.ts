@@ -194,6 +194,72 @@ export const INITIAL_CUSTOM_CATEGORIES: CustomCategoryDefinition[] = [
     badgeBg: 'bg-slate-100 text-slate-800 border-slate-300',
     isCustom: false,
   },
+
+  // ---------------------------------------------------------------
+  // وجوه امانی و غیرمالکی
+  // این دسته‌ها در دفتر ثبت می‌شوند و مانده بانک را تغییر می‌دهند، ولی چون پول
+  // شرکت نیستند از سرجمع درآمد، هزینه و سود خارج می‌مانند (excludeFromTotals).
+  // ---------------------------------------------------------------
+  {
+    id: 'custodial_receipt',
+    type: 'income',
+    label: 'دریافت امانی (پول دیگران)',
+    color: 'text-teal-700',
+    badgeBg: 'bg-teal-100 text-teal-800 border-teal-300',
+    isCustom: false,
+    excludeFromTotals: true,
+    description: 'پولی که به حساب ما واریز می‌شود ولی مال ما نیست و بعداً تسویه یا عودت می‌شود',
+    subCategories: [
+      { id: 'appointment_deposit', name: 'بیعانه نوبت پزشک' },
+      { id: 'online_consultation', name: 'مشاوره آنلاین پزشکان' },
+      { id: 'vat_collected', name: 'دریافت ارزش افزوده از مشتری' },
+      { id: 'other_custodial', name: 'سایر دریافت‌های امانی' },
+    ],
+  },
+  {
+    id: 'custodial_settlement',
+    type: 'expense',
+    label: 'تسویه امانی (پرداخت از پول دیگران)',
+    color: 'text-teal-700',
+    badgeBg: 'bg-teal-100 text-teal-800 border-teal-300',
+    isCustom: false,
+    excludeFromTotals: true,
+    description: 'پرداخت بابت پولی که مال ما نیست: تسویه پزشک، ارزش افزوده، عودت به مشتری',
+    subCategories: [
+      { id: 'doctor_settlement', name: 'تسویه با پزشکان' },
+      { id: 'vat_payment', name: 'پرداخت ارزش افزوده (فصلی)' },
+      { id: 'customer_refund', name: 'عودت به مشتری/بیمار' },
+      { id: 'other_settlement', name: 'سایر تسویه‌ها' },
+    ],
+  },
+  {
+    id: 'staff_loan_grant',
+    type: 'expense',
+    label: 'وام پرداختی به پرسنل (طلب از کارمند)',
+    color: 'text-cyan-700',
+    badgeBg: 'bg-cyan-100 text-cyan-800 border-cyan-300',
+    isCustom: false,
+    excludeFromTotals: true,
+    description: 'پرداخت وام به کارمند هزینه نیست؛ طلب شرکت از کارمند است',
+    subCategories: [
+      { id: 'loan_grant', name: 'پرداخت وام' },
+      { id: 'other_staff_loan', name: 'سایر پرداخت‌های قرضی' },
+    ],
+  },
+  {
+    id: 'staff_loan_repayment',
+    type: 'income',
+    label: 'بازپرداخت وام پرسنل',
+    color: 'text-cyan-700',
+    badgeBg: 'bg-cyan-100 text-cyan-800 border-cyan-300',
+    isCustom: false,
+    excludeFromTotals: true,
+    description: 'بازگشت وام کارمند درآمد نیست؛ کاهش طلب شرکت است',
+    subCategories: [
+      { id: 'loan_repayment', name: 'بازپرداخت وام' },
+      { id: 'other_loan_repayment', name: 'سایر بازپرداخت‌ها' },
+    ],
+  },
 ];
 
 // فقط کاربر ادمین برای اینکه بتوانید وارد سیستم شوید و بکاپ را برگردانید
