@@ -13,6 +13,7 @@ import { lazyWithRetry } from './lib/lazyWithRetry';
 // case after a deployment (see src/lib/lazyWithRetry.ts).
 const DashboardView = lazyWithRetry(() => import('./components/DashboardView').then(module => ({ default: module.DashboardView })));
 const TransactionsView = lazyWithRetry(() => import('./components/TransactionsView').then(module => ({ default: module.TransactionsView })));
+const CustodialFundsView = lazyWithRetry(() => import('./components/CustodialFundsView').then(module => ({ default: module.CustodialFundsView })));
 const SalaryMatrixView = lazyWithRetry(() => import('./components/SalaryMatrixView').then(module => ({ default: module.SalaryMatrixView })));
 const EmployeesView = lazyWithRetry(() => import('./components/EmployeesView').then(module => ({ default: module.EmployeesView })));
 const MembersView = lazyWithRetry(() => import('./components/MembersView').then(module => ({ default: module.MembersView })));
@@ -33,7 +34,8 @@ const ChangePasswordModal = lazyWithRetry(() => import('./components/ChangePassw
 import { 
   ActiveTab, 
   CurrencyMode, 
-  FinancialTransaction
+  FinancialTransaction,
+  TransactionType
 } from './types';
 import { INITIAL_COMPANY_NAME } from './data/initialData';
 import { generateBackupFilename } from './utils/formatters';
@@ -50,6 +52,7 @@ import { Building2, Loader2, DatabaseBackup, Download, AlertCircle, X, CloudUplo
 const VALID_TABS: ActiveTab[] = [
   'dashboard',
   'transactions',
+  'custodial',
   'journal',
   'general-ledger',
   'vat-reports',
@@ -298,6 +301,12 @@ export default function App() {
   // مدیریت وضعیت مودال‌ها
   const [isTxModalOpen, setIsTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<FinancialTransaction | null>(null);
+  const [newTxDefaults, setNewTxDefaults] = useState<{ type: TransactionType; category?: string } | null>(null);
+  const openNewTransaction = (defaults: { type: TransactionType; category?: string } | null = null) => {
+    setEditingTx(null);
+    setNewTxDefaults(defaults);
+    setIsTxModalOpen(true);
+  };
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
@@ -381,10 +390,7 @@ export default function App() {
         setSelectedYear={setSelectedYear}
         currencyMode={currencyMode}
         setCurrencyMode={setCurrencyMode}
-        onOpenNewTransaction={() => {
-          setEditingTx(null);
-          setIsTxModalOpen(true);
-        }}
+        onOpenNewTransaction={() => openNewTransaction()}
         onExportExcel={() => setIsExportModalOpen(true)}
         onOpenBackupModal={() => setIsBackupModalOpen(true)}
         userEmail={user.email}
@@ -510,10 +516,7 @@ export default function App() {
           currencyMode={currencyMode}
           setCurrencyMode={setCurrencyMode}
           setSelectedYear={setSelectedYear}
-          onOpenNewTransaction={() => {
-            setEditingTx(null);
-            setIsTxModalOpen(true);
-          }}
+          onOpenNewTransaction={() => openNewTransaction()}
           onExportExcel={() => setIsExportModalOpen(true)}
           onOpenBackupModal={() => setIsBackupModalOpen(true)}
           onOpenMenuReorder={() => window.dispatchEvent(new Event('ayandeh_open_menu_reorder'))}
@@ -583,10 +586,7 @@ export default function App() {
               selectedYear={selectedYear}
               currencyMode={currencyMode}
               loans={loans}
-              onOpenNewTransaction={() => {
-                setEditingTx(null);
-                setIsTxModalOpen(true);
-              }}
+              onOpenNewTransaction={() => openNewTransaction()}
               onNavigateToSalaryMatrix={() => setActiveTab('salary-matrix')}
               companyName={companyName}
               onShowToast={showToast}
@@ -600,10 +600,7 @@ export default function App() {
               transactions={transactions}
               selectedYear={selectedYear}
               currencyMode={currencyMode}
-              onOpenNewTransaction={() => {
-                setEditingTx(null);
-                setIsTxModalOpen(true);
-              }}
+              onOpenNewTransaction={() => openNewTransaction()}
               onEditTransaction={(tx) => {
                 setEditingTx(tx);
                 setIsTxModalOpen(true);
@@ -614,6 +611,22 @@ export default function App() {
               currentUser={currentAppUser}
               users={users}
               customCategories={customCategories}
+            />
+          )}
+
+          {activeTab === 'custodial' && (
+            <CustodialFundsView
+              transactions={transactions}
+              selectedYear={selectedYear}
+              currencyMode={currencyMode}
+              customCategories={customCategories}
+              canCreate={currentAppUser?.permissions.canCreateTransactions ?? true}
+              canEdit={currentAppUser?.permissions.canEditTransactions ?? true}
+              onOpenNewTransaction={(defaults) => openNewTransaction(defaults ?? null)}
+              onEditTransaction={(tx) => {
+                setEditingTx(tx);
+                setIsTxModalOpen(true);
+              }}
             />
           )}
 
@@ -821,10 +834,7 @@ export default function App() {
       <MobileBottomNav
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        onOpenNewTransaction={() => {
-          setEditingTx(null);
-          setIsTxModalOpen(true);
-        }}
+        onOpenNewTransaction={() => openNewTransaction()}
         onOpenBackupModal={() => setIsBackupModalOpen(true)}
       />
 
@@ -832,12 +842,15 @@ export default function App() {
       {isTxModalOpen && (
         <Suspense fallback={null}>
           <TransactionModal
-            key={editingTx ? editingTx.id : 'new-tx-open'}
+            key={editingTx ? editingTx.id : `new-tx-${newTxDefaults?.category || 'open'}`}
             isOpen={isTxModalOpen}
             onClose={() => {
               setIsTxModalOpen(false);
               setEditingTx(null);
+              setNewTxDefaults(null);
             }}
+            initialType={newTxDefaults?.type}
+            initialCategory={newTxDefaults?.category}
             onSave={handleSaveTransaction}
             editingTransaction={editingTx}
             selectedYear={selectedYear}

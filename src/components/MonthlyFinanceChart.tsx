@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { FinancialTransaction, CurrencyMode } from '../types';
 import { PERSIAN_MONTHS, formatCurrency, toPersianDigits } from '../utils/formatters';
+import { isPassThroughTransaction } from '../utils/financialMetrics';
 
 interface MonthlyFinanceChartProps {
   transactions: FinancialTransaction[];
@@ -51,7 +52,7 @@ export const MonthlyFinanceChart: React.FC<MonthlyFinanceChartProps> = ({
   const data = useMemo(() => {
     return PERSIAN_MONTHS.map((m) => {
       const monthTxs = transactions.filter(
-        (t) => t.year === selectedYear && t.month === m.num
+        (t) => t.year === selectedYear && t.month === m.num && !isPassThroughTransaction(t)
       );
       const income = monthTxs
         .filter((t) => t.type === 'income')

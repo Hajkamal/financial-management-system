@@ -404,12 +404,94 @@ var INITIAL_CUSTOM_CATEGORIES = [
     color: "text-slate-700",
     badgeBg: "bg-slate-100 text-slate-800 border-slate-300",
     isCustom: false
+  },
+  // ---------------------------------------------------------------
+  // وجوه امانی و غیرمالکی
+  // این دسته‌ها در دفتر ثبت می‌شوند و مانده بانک را تغییر می‌دهند، ولی چون پول
+  // شرکت نیستند از سرجمع درآمد، هزینه و سود خارج می‌مانند (excludeFromTotals).
+  // ---------------------------------------------------------------
+  {
+    id: "custodial_receipt",
+    type: "income",
+    label: "\u062F\u0631\u06CC\u0627\u0641\u062A \u0627\u0645\u0627\u0646\u06CC (\u067E\u0648\u0644 \u062F\u06CC\u06AF\u0631\u0627\u0646)",
+    color: "text-teal-700",
+    badgeBg: "bg-teal-100 text-teal-800 border-teal-300",
+    isCustom: false,
+    excludeFromTotals: true,
+    description: "\u067E\u0648\u0644\u06CC \u06A9\u0647 \u0628\u0647 \u062D\u0633\u0627\u0628 \u0645\u0627 \u0648\u0627\u0631\u06CC\u0632 \u0645\u06CC\u200C\u0634\u0648\u062F \u0648\u0644\u06CC \u0645\u0627\u0644 \u0645\u0627 \u0646\u06CC\u0633\u062A \u0648 \u0628\u0639\u062F\u0627\u064B \u062A\u0633\u0648\u06CC\u0647 \u06CC\u0627 \u0639\u0648\u062F\u062A \u0645\u06CC\u200C\u0634\u0648\u062F",
+    subCategories: [
+      { id: "appointment_deposit", name: "\u0628\u06CC\u0639\u0627\u0646\u0647 \u0646\u0648\u0628\u062A \u067E\u0632\u0634\u06A9" },
+      { id: "online_consultation", name: "\u0645\u0634\u0627\u0648\u0631\u0647 \u0622\u0646\u0644\u0627\u06CC\u0646 \u067E\u0632\u0634\u06A9\u0627\u0646" },
+      { id: "vat_collected", name: "\u062F\u0631\u06CC\u0627\u0641\u062A \u0627\u0631\u0632\u0634 \u0627\u0641\u0632\u0648\u062F\u0647 \u0627\u0632 \u0645\u0634\u062A\u0631\u06CC" },
+      { id: "other_custodial", name: "\u0633\u0627\u06CC\u0631 \u062F\u0631\u06CC\u0627\u0641\u062A\u200C\u0647\u0627\u06CC \u0627\u0645\u0627\u0646\u06CC" }
+    ]
+  },
+  {
+    id: "custodial_settlement",
+    type: "expense",
+    label: "\u062A\u0633\u0648\u06CC\u0647 \u0627\u0645\u0627\u0646\u06CC (\u067E\u0631\u062F\u0627\u062E\u062A \u0627\u0632 \u067E\u0648\u0644 \u062F\u06CC\u06AF\u0631\u0627\u0646)",
+    color: "text-teal-700",
+    badgeBg: "bg-teal-100 text-teal-800 border-teal-300",
+    isCustom: false,
+    excludeFromTotals: true,
+    description: "\u067E\u0631\u062F\u0627\u062E\u062A \u0628\u0627\u0628\u062A \u067E\u0648\u0644\u06CC \u06A9\u0647 \u0645\u0627\u0644 \u0645\u0627 \u0646\u06CC\u0633\u062A: \u062A\u0633\u0648\u06CC\u0647 \u067E\u0632\u0634\u06A9\u060C \u0627\u0631\u0632\u0634 \u0627\u0641\u0632\u0648\u062F\u0647\u060C \u0639\u0648\u062F\u062A \u0628\u0647 \u0645\u0634\u062A\u0631\u06CC",
+    subCategories: [
+      { id: "doctor_settlement", name: "\u062A\u0633\u0648\u06CC\u0647 \u0628\u0627 \u067E\u0632\u0634\u06A9\u0627\u0646" },
+      { id: "vat_payment", name: "\u067E\u0631\u062F\u0627\u062E\u062A \u0627\u0631\u0632\u0634 \u0627\u0641\u0632\u0648\u062F\u0647 (\u0641\u0635\u0644\u06CC)" },
+      { id: "customer_refund", name: "\u0639\u0648\u062F\u062A \u0628\u0647 \u0645\u0634\u062A\u0631\u06CC/\u0628\u06CC\u0645\u0627\u0631" },
+      { id: "other_settlement", name: "\u0633\u0627\u06CC\u0631 \u062A\u0633\u0648\u06CC\u0647\u200C\u0647\u0627" }
+    ]
+  },
+  {
+    id: "staff_loan_grant",
+    type: "expense",
+    label: "\u0648\u0627\u0645 \u067E\u0631\u062F\u0627\u062E\u062A\u06CC \u0628\u0647 \u067E\u0631\u0633\u0646\u0644 (\u0637\u0644\u0628 \u0627\u0632 \u06A9\u0627\u0631\u0645\u0646\u062F)",
+    color: "text-cyan-700",
+    badgeBg: "bg-cyan-100 text-cyan-800 border-cyan-300",
+    isCustom: false,
+    excludeFromTotals: true,
+    description: "\u067E\u0631\u062F\u0627\u062E\u062A \u0648\u0627\u0645 \u0628\u0647 \u06A9\u0627\u0631\u0645\u0646\u062F \u0647\u0632\u06CC\u0646\u0647 \u0646\u06CC\u0633\u062A\u061B \u0637\u0644\u0628 \u0634\u0631\u06A9\u062A \u0627\u0632 \u06A9\u0627\u0631\u0645\u0646\u062F \u0627\u0633\u062A",
+    subCategories: [
+      { id: "loan_grant", name: "\u067E\u0631\u062F\u0627\u062E\u062A \u0648\u0627\u0645" },
+      { id: "other_staff_loan", name: "\u0633\u0627\u06CC\u0631 \u067E\u0631\u062F\u0627\u062E\u062A\u200C\u0647\u0627\u06CC \u0642\u0631\u0636\u06CC" }
+    ]
+  },
+  {
+    id: "staff_loan_repayment",
+    type: "income",
+    label: "\u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A \u0648\u0627\u0645 \u067E\u0631\u0633\u0646\u0644",
+    color: "text-cyan-700",
+    badgeBg: "bg-cyan-100 text-cyan-800 border-cyan-300",
+    isCustom: false,
+    excludeFromTotals: true,
+    description: "\u0628\u0627\u0632\u06AF\u0634\u062A \u0648\u0627\u0645 \u06A9\u0627\u0631\u0645\u0646\u062F \u062F\u0631\u0622\u0645\u062F \u0646\u06CC\u0633\u062A\u061B \u06A9\u0627\u0647\u0634 \u0637\u0644\u0628 \u0634\u0631\u06A9\u062A \u0627\u0633\u062A",
+    subCategories: [
+      { id: "loan_repayment", name: "\u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A \u0648\u0627\u0645" },
+      { id: "other_loan_repayment", name: "\u0633\u0627\u06CC\u0631 \u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A\u200C\u0647\u0627" }
+    ]
   }
 ];
 
+// src/utils/passThroughCategories.ts
+var PASS_THROUGH_CATEGORY_IDS = [
+  "custodial_receipt",
+  "custodial_settlement",
+  "staff_loan_grant",
+  "staff_loan_repayment"
+];
+var PASS_THROUGH_IDS = new Set(PASS_THROUGH_CATEGORY_IDS);
+function isPassThroughCategoryId(id) {
+  return !!id && PASS_THROUGH_IDS.has(id);
+}
+
 // src/utils/transactionCategories.ts
 function resolveTransactionCategories(list) {
-  return Array.isArray(list) && list.length > 0 ? list : INITIAL_CUSTOM_CATEGORIES;
+  if (!Array.isArray(list) || list.length === 0) return INITIAL_CUSTOM_CATEGORIES;
+  const known = new Set(list.map((c) => c?.id).filter(Boolean));
+  const missingCustodial = INITIAL_CUSTOM_CATEGORIES.filter(
+    (c) => isPassThroughCategoryId(c.id) && !known.has(c.id)
+  );
+  return missingCustodial.length > 0 ? [...list, ...missingCustodial] : list;
 }
 
 // src/lib/databaseConverters.ts

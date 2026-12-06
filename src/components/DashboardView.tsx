@@ -1,4 +1,4 @@
-import {financialSummary,OPERATING_RESULT_NOTE} from '../utils/financialMetrics';
+import {financialSummary,isPassThroughTransaction,OPERATING_RESULT_NOTE} from '../utils/financialMetrics';
 import React, { useState, useMemo } from 'react';
 import { 
   TrendingUp, 
@@ -91,11 +91,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Aggregate stats
   const stats = useMemo(() => {
     const totalIncome = filteredTxs
-      .filter(t => t.type === 'income')
+      .filter(t => t.type === 'income' && !isPassThroughTransaction(t))
       .reduce((sum, t) => sum + t.amount, 0);
 
     const totalExpense = filteredTxs
-      .filter(t => t.type === 'expense')
+      .filter(t => t.type === 'expense' && !isPassThroughTransaction(t))
       .reduce((sum, t) => sum + t.amount, 0);
 
     const operating=financialSummary(filteredTxs);
@@ -120,7 +120,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     // Income breakdown by category
     const incomeByCategory: Record<string, { label: string; amount: number; color?: string; badgeBg?: string }> = {};
-    filteredTxs.filter(t => t.type === 'income').forEach(t => {
+    filteredTxs.filter(t => t.type === 'income' && !isPassThroughTransaction(t)).forEach(t => {
       const key = t.category;
       const catDef = getCategoryDefinition('income', t.category, customCategories);
       const label = catDef.label;
@@ -132,14 +132,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     // Basina subcategories
     const basinaSubTotals: Record<string, number> = {};
-    filteredTxs.filter(t => t.type === 'income' && t.category === 'sale_basina').forEach(t => {
+    filteredTxs.filter(t => t.type === 'income' && t.category === 'sale_basina' && !isPassThroughTransaction(t)).forEach(t => {
       const sub = t.subCategory || 'general';
       basinaSubTotals[sub] = (basinaSubTotals[sub] || 0) + t.amount;
     });
 
     // Expense breakdown by category
     const expenseByCategory: Record<string, { label: string; amount: number; color?: string; badgeBg?: string }> = {};
-    filteredTxs.filter(t => t.type === 'expense').forEach(t => {
+    filteredTxs.filter(t => t.type === 'expense' && !isPassThroughTransaction(t)).forEach(t => {
       const key = t.category;
       const catDef = getCategoryDefinition('expense', t.category, customCategories);
       const label = catDef.label;
@@ -172,7 +172,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     // VAT / Modian recognized revenue in period (فروش خالص قبل از مالیات)
     const vatSalesInPeriod = filteredTxs
-      .filter(t => t.type === 'income' && (t.id.startsWith('tx-vat-') || t.recipientOrPayer?.includes('مودیان') || t.title?.includes('ارزش افزوده')))
+      .filter(t => t.type === 'income' && !isPassThroughTransaction(t) && (t.id.startsWith('tx-vat-') || t.recipientOrPayer?.includes('مودیان') || t.title?.includes('ارزش افزوده')))
       .reduce((sum, t) => sum + t.amount, 0);
 
     // Prepayments & Guarantee Deposits (سپرده‌های حسن انجام تعهدات و پیش‌پرداخت‌ها در تراز مالی)
@@ -218,7 +218,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Monthly breakdown for the entire year
   const monthlyBreakdown = useMemo(() => {
     return PERSIAN_MONTHS.map(m => {
-      const monthTxs = transactions.filter(t => t.year === selectedYear && t.month === m.num);
+      const monthTxs = transactions.filter(t => t.year === selectedYear && t.month === m.num && !isPassThroughTransaction(t));
       const inc = monthTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
       const exp = monthTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
       const profit = inc - exp;

@@ -25,7 +25,8 @@ import {
   BookOpenCheck,
   SlidersHorizontal,
   MoreHorizontal,
-  ChevronDown
+  ChevronDown,
+  Wallet
 } from 'lucide-react';
 import { ActiveTab, CurrencyMode, FiscalYear, AppUser } from '../types';
 import { CompanyLogo } from './CompanyLogo';
@@ -54,6 +55,7 @@ interface NavigationProps {
 export const NAV_TABS = [
   { id: 'dashboard' as ActiveTab, label: 'داشبورد اصلی', icon: BarChart3 },
   { id: 'transactions' as ActiveTab, label: 'ثبت درآمد و هزینه', icon: ReceiptText },
+  { id: 'custodial' as ActiveTab, label: 'وجوه امانی و تسویه‌ها', icon: Wallet },
   { id: 'journal' as ActiveTab, label: 'دفتر روزنامه', icon: BookOpen },
   { id: 'general-ledger' as ActiveTab, label: 'دفتر کل', icon: BookOpenCheck },
   { id: 'vat-reports' as ActiveTab, label: 'ارزش افزوده و مودیان', icon: FileCheck2 },
@@ -105,6 +107,10 @@ export const TAB_META: Record<ActiveTab, { title: string; subtitle: string }> = 
   'transactions': {
     title: 'دفتر کل تراکنش‌ها',
     subtitle: 'ثبت، بازبینی و فیلتر کلیه تراکنش‌های ورودی و خروجی'
+  },
+  'custodial': {
+    title: 'وجوه امانی و تسویه‌ها',
+    subtitle: 'ثبت پول دیگران (بیعانه، مشاوره، تسویه پزشک، ارزش افزوده، وام پرسنل) و مانده هر طرف‌حساب، خارج از سرجمع سود و زیان'
   },
   'vat-reports': {
     title: 'گزارش‌های فصلی، ارزش افزوده و سامانه مودیان',
@@ -258,6 +264,9 @@ export const Sidebar: React.FC<NavigationProps> = ({
         {orderedTabs.filter((tab) => {
           if (tab.id === 'users') {
             return currentUser ? currentUser.permissions.canManageUsers : true;
+          }
+          if (tab.id === 'custodial') {
+            return currentUser ? currentUser.permissions.canViewTransactions : true;
           }
           return true;
         }).map((tab) => {

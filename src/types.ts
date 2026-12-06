@@ -51,6 +51,7 @@ export interface CustomCategoryDefinition {
   color?: string;    // کلاس رنگ متن
   badgeBg?: string;  // کلاس رنگ بج و بک‌گراند
   isCustom?: boolean; // آیا دسته توسط کاربر تعریف شده؟
+  excludeFromTotals?: boolean; // وجوه امانی/غیرمالکی: ثبت می‌شود ولی در سرجمع درآمد، هزینه و سود نمی‌آید
   subCategories?: CategorySubItem[]; // لیست انواع یا زیردسته‌ها
   description?: string;
 }
@@ -284,7 +285,8 @@ export type ActiveTab =
   | 'fiscal-years'
   | 'users'
   | 'journal'
-  | 'general-ledger';
+  | 'general-ledger'
+  | 'custodial';
 
 // ==========================================
 // مدل‌های حسابداری — دفتر روزنامه و دفتر کل

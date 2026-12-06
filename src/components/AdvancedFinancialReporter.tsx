@@ -106,8 +106,10 @@ export const AdvancedFinancialReporter: React.FC<AdvancedFinancialReporterProps>
     return targetMonths.map((m) => {
       const monthTxs = filteredTxs.filter((t) => t.month === m.num);
       const summary=financialSummary(monthTxs);
-      const income=reportMode==='cash'?summary.cashIncome:summary.operatingIncome;
-      const expense=reportMode==='cash'?summary.cashExpense:summary.operatingExpense;
+      // Cash mode is a cash-movement view: custodial money moves through the bank even
+      // though it is not income or expense. Operating mode excludes it.
+      const income=reportMode==='cash'?summary.cashIncome+summary.passThroughIncome:summary.operatingIncome;
+      const expense=reportMode==='cash'?summary.cashExpense+summary.passThroughExpense:summary.operatingExpense;
       const netBalance = income - expense;
 
       return {

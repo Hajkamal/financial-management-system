@@ -29,6 +29,7 @@ import {
   exportLoansToExcel,
   toPersianDigits
 } from '../utils/formatters';
+import { isPassThroughTransaction } from '../utils/financialMetrics';
 
 interface ExportExcelModalProps {
   isOpen: boolean;
@@ -63,8 +64,9 @@ export const ExportExcelModal: React.FC<ExportExcelModalProps> = ({
   if (!isOpen) return null;
 
   const yearTxs = transactions.filter(t => t.year === targetYear);
-  const totalIncome = yearTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-  const totalExpense = yearTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+  const countedTxs = yearTxs.filter(t => !isPassThroughTransaction(t));
+  const totalIncome = countedTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const totalExpense = countedTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
 
   const handleDownloadAll = () => {
     setDownloadingSection('all');
