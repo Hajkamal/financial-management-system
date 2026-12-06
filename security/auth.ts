@@ -1,6 +1,6 @@
 import type {Request,Response,NextFunction,Express} from 'express';
 import {createClient} from '@supabase/supabase-js';
-import {loadDatabase} from '../serverDb';
+import {loadAppUserByAuthId} from '../serverDb';
 import {fail} from './validation';
 import {isDefinitiveAuthFailure} from '../src/utils/authFailure';
 declare global { namespace Express { interface Request { actor?:any;loginSession?:{issued:number};authToken?:string; } } }
@@ -20,7 +20,7 @@ export async function requireAuth(req:Request,res:Response,next:NextFunction) {
       fail('بررسی نشست موقتاً در دسترس نیست؛ دوباره تلاش کنید.',503);
     }
     if(!verified!.data.user) fail('نشست منقضی یا نامعتبر است.',401);
-    const db=await loadDatabase(),actor=db.users.find(u=>u.authUserId===verified!.data.user.id);
+    const actor=await loadAppUserByAuthId(verified!.data.user.id);
     if(!actor||actor.status!=='active') fail('حساب فعال و متصل به سامانه لازم است.',403);
     // Decode reserved claims only after validating the exact token with Auth.
     const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
