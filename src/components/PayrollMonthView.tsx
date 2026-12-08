@@ -656,7 +656,7 @@ export const PayrollMonthView: React.FC<PayrollMonthViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
           {PERSIAN_MONTHS.map((m) => {
             const count = paymentCountByMonth.get(m.num) || 0;
             const isActive = m.num === month;
@@ -666,7 +666,7 @@ export const PayrollMonthView: React.FC<PayrollMonthViewProps> = ({
                 type="button"
                 onClick={() => setMonth(m.num)}
                 title={count > 0 ? `${toPersianDigits(count)} سند در این ماه` : 'بدون سند'}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                className={`inline-flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                   isActive
                     ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
                     : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
