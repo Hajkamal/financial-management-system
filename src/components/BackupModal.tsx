@@ -1,6 +1,7 @@
 import { saveBackupFile, canChooseBackupLocation } from '../lib/saveBackupFile';
 import { getSessionGeneration } from '../lib/request';
-import { verifyBackupPassword, type BackupAuthProof } from '../lib/backupReauth';
+import { verifyBackupPassword, isBackupMfaRequired, type BackupAuthProof } from '../lib/backupReauth';
+import { getAssuranceState } from '../lib/mfa';
 import React, { useState, useEffect, useRef } from "react";
 import { serverApi } from "../lib/serverApi";
 import { formatNumber } from "../utils/formatters";
@@ -139,6 +140,8 @@ export const BackupModal: React.FC<BackupModalProps> = ({
   const [history, setHistory] = useState<any[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [password, setPassword] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [mfaRequired, setMfaRequired] = useState(false);
   const [authAction, setAuthAction] = useState<AuthRequest | null>(null);
   const [saveReady, setSaveReady] = useState(false), [saveMessage, setSaveMessage] = useState('');
   const [downloadInfo, setDownloadInfo] = useState<{
@@ -163,7 +166,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
     if (!isOpen) {
       epoch.current++;
       setTab('download');
-      setPassword(''); setAuthAction(null); prepared.current=null; proofRef.current = null;
+      setPassword(''); setTotpCode(''); setMfaRequired(false); setAuthAction(null); prepared.current=null; proofRef.current = null;
       setSaveReady(false); setSaveMessage(''); setDownloadInfo(null); setPendingRestore(null);
       setHistory([]); setHistoryLoaded(false); setConfirmation(''); setResetConfirm('');
       setNotice(''); setError('');
@@ -190,8 +193,10 @@ export const BackupModal: React.FC<BackupModalProps> = ({
     setError(''); setNotice('');
     const proof = usableProof();
     if (proof) { void runAction(request, proof); return; }
-    prepared.current=null; setSaveReady(false); setSaveMessage(''); setPassword('');
+    prepared.current=null; setSaveReady(false); setSaveMessage(''); setPassword(''); setTotpCode(''); setMfaRequired(false);
     setAuthAction(request);
+    // Accounts with a verified TOTP factor must also send a code; the proof token has to be AAL2.
+    void getAssuranceState().then((state) => { if (alive.current) setMfaRequired(state.nextLevel === 'aal2'); }).catch(() => {});
   };
 
   const runAction = async (request: AuthRequest, proof: BackupAuthProof, version = epoch.current) => {
@@ -230,16 +235,19 @@ export const BackupModal: React.FC<BackupModalProps> = ({
   const confirmPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy || !authAction) return;
-    const request = authAction, version = epoch.current, secret = password;
-    setPassword('');setBusy(true);setError('');
+    const request = authAction, version = epoch.current, secret = password, code = totpCode;
+    setPassword('');setBusy(true);setTotpCode('');setError('');
     try {
-      const proof = await verifyBackupPassword(secret);
+      const proof = code ? await verifyBackupPassword(secret, code) : await verifyBackupPassword(secret);
       if (!alive.current || version!==epoch.current) return;
       proofRef.current = { proof, generation: getSessionGeneration() };
       setAuthAction(null);
       await runAction(request, proof, version);
-    } catch (err) {
-      if (alive.current && version === epoch.current) setError(err instanceof Error ? err.message : 'تأیید رمز ناموفق بود.');
+        } catch (err) {
+      if (alive.current && version===epoch.current) {
+        if (isBackupMfaRequired(err)) { setMfaRequired(true); setError('کد ۶ رقمی برنامه Authenticator را هم وارد کنید.'); }
+        else setError(err instanceof Error ? err.message : 'تأیید رمز ناموفق بود.');
+      }
     } finally {
       if (alive.current && version === epoch.current) setBusy(false);
     }
@@ -744,8 +752,8 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                 </div>
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                رمز همین حساب را تأیید کنید. از حساب خارج نمی‌شوید؛ رمز فقط برای سرویس احراز هویت
-                ارسال می‌شود و در این نشست می‌ماند، نه در حافظهٔ مرورگر.
+                رمز همین حساب{mfaRequired ? ' و کد ۶ رقمی Authenticator' : ''} را تأیید کنید. از حساب خارج
+                نمی‌شوید؛ این اطلاعات فقط برای سرویس احراز هویت ارسال می‌شود و در حافظهٔ مرورگر ذخیره نمی‌گردد.
               </p>
               <label className="block text-[11px] font-semibold text-slate-700">
                 رمز عبور فعلی
@@ -761,18 +769,38 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                   required
                 />
               </label>
+              {mfaRequired && (
+                <label className="block text-[11px] font-semibold text-slate-700">
+                  کد ۶ رقمی برنامه Authenticator
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    dir="ltr"
+                    placeholder="000000"
+                    maxLength={6}
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                    disabled={busy}
+                    className="mt-1 block border border-slate-200 rounded-xl p-2 w-full text-center tracking-[0.4em] font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  />
+                  <span className="block mt-1 text-[10px] font-normal text-slate-500">
+                    ورود دو مرحله‌ای این حساب فعال است؛ تأیید رمز به‌تنهایی برای عملیات پشتیبان کافی نیست.
+                  </span>
+                </label>
+              )}
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => { epoch.current++; setPassword(''); setAuthAction(null); setError(''); }}
+                  onClick={() => { epoch.current++; setPassword(''); setTotpCode(''); setMfaRequired(false); setAuthAction(null); setError(''); }}
                   className="px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold cursor-pointer"
                 >
                   انصراف
                 </button>
                 <button
                   type="submit"
-                  disabled={busy || !password}
+                  disabled={busy || !password || (mfaRequired && totpCode.length !== 6)}
                   className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
                 >
                   {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
