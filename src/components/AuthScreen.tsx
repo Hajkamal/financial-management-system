@@ -31,6 +31,8 @@ import { getPermissionsByRole } from '../utils/permissions';
 
 import { toEnglishDigits, normalizeEmail, normalizePassword } from '../utils/formatters';
 import { recordLoginFailure, recordLoginSuccess } from '../lib/userAccessApi';
+import { getAssuranceState, listTotpFactors, stepUpRequired } from '../lib/mfa';
+import { MfaChallengeScreen } from './MfaChallengeScreen';
 
 
 
@@ -60,6 +62,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaEmail, setMfaEmail] = useState('');
 
 
 
@@ -91,12 +95,43 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         await supabase.auth.signOut();
         throw new Error('حساب شما هنوز به پروفایل فعال سامانه متصل نشده است؛ با مدیر هماهنگ کنید.');
       }
+      // A verified TOTP factor means the password step alone is not enough.
+      const assurance = await getAssuranceState();
+      if (stepUpRequired(assurance)) {
+        const factors = await listTotpFactors();
+        if (!factors.length) {
+          await supabase.auth.signOut();
+          throw new Error('احراز دو مرحله‌ای برای این حساب فعال است اما دستگاه تأییدشده‌ای یافت نشد؛ با مدیر سامانه هماهنگ کنید.');
+        }
+        void recordLoginSuccess();
+        setMfaEmail(cleanEmail);
+        setMfaFactorId(factors[0].id);
+        return;
+      }
       void recordLoginSuccess();
       // Auth state listener restores the real Supabase user; never fabricate one.
       onAuthSuccess?.();
     } catch (err: any) { setErrorMessage(getPersianAuthErrorMessage(err)); }
     finally { setIsLoading(false); }
   };
+
+  if (mfaFactorId) {
+    return (
+      <MfaChallengeScreen
+        factorId={mfaFactorId}
+        email={mfaEmail}
+        onVerified={() => {
+          setMfaFactorId(null);
+          setPassword('');
+          onAuthSuccess?.();
+        }}
+        onCancel={() => {
+          setMfaFactorId(null);
+          setPassword('');
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col justify-center items-center p-4 sm:p-6" dir="rtl" id="supabase-auth-page">

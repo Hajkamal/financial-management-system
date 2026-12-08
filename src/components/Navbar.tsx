@@ -48,6 +48,7 @@ interface NavigationProps {
   userEmail?: string;
   onLogout?: () => void;
   onOpenChangePassword?: () => void;
+  onOpenMfaSettings?: () => void;
   fiscalYears?: FiscalYear[];
   currentUser?: AppUser | null;
 }
@@ -175,6 +176,7 @@ export const Sidebar: React.FC<NavigationProps> = ({
   userEmail,
   onLogout,
   onOpenChangePassword,
+  onOpenMfaSettings,
   fiscalYears,
   currentUser,
   companyLogo,
@@ -389,6 +391,17 @@ export const Sidebar: React.FC<NavigationProps> = ({
                     <span>تغییر کلمه عبور</span>
                   </button>
                 )}
+                {onOpenMfaSettings && (
+                  <button
+                    type="button"
+                    id="sidebar-mfa-settings-btn"
+                    onClick={onOpenMfaSettings}
+                    className="w-full p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
+                    <span>ورود دو مرحله‌ای</span>
+                  </button>
+                )}
                 <button
                   id="sidebar-logout-btn"
                   onClick={onLogout}
@@ -540,6 +553,7 @@ interface TopHeaderProps {
   userEmail?: string;
   onLogout?: () => void;
   onOpenChangePassword?: () => void;
+  onOpenMfaSettings?: () => void;
   fiscalYears?: FiscalYear[];
   currentUser?: AppUser | null;
   onOpenMenuReorder?: () => void;
@@ -561,6 +575,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   userEmail,
   onLogout,
   onOpenChangePassword,
+  onOpenMfaSettings,
   fiscalYears,
   currentUser,
   onOpenMenuReorder,
@@ -767,6 +782,22 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   >
                     <Lock className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>تغییر کلمه عبور</span>
+                  </button>
+                )}
+
+                {onOpenMfaSettings && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    id="header-mfa-settings-btn"
+                    onClick={() => {
+                      closeMenu();
+                      onOpenMfaSettings();
+                    }}
+                    className={menuItemClass}
+                  >
+                    <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
+                    <span>ورود دو مرحله‌ای (MFA)</span>
                   </button>
                 )}
 
