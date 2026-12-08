@@ -704,7 +704,7 @@ export const PayrollMonthView: React.FC<PayrollMonthViewProps> = ({
             <Wallet className="w-3 h-3 text-emerald-600" />
             جمع قابل پرداخت {workName}
           </span>
-          <div className="mt-1 text-sm font-black text-slate-900 font-mono">
+          <div className="mt-1 text-base font-black text-slate-900 tabular-nums">
             {formatCurrency(expectedTotal, currencyMode)}
           </div>
         </div>
@@ -713,7 +713,7 @@ export const PayrollMonthView: React.FC<PayrollMonthViewProps> = ({
             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
             پرداخت‌شده
           </span>
-          <div className="mt-1 text-sm font-black text-emerald-700 font-mono">
+          <div className="mt-1 text-base font-black text-emerald-700 tabular-nums">
             {formatCurrency(paidTotal, currencyMode)}
           </div>
           <span className="text-[10px] text-slate-400">
@@ -725,7 +725,7 @@ export const PayrollMonthView: React.FC<PayrollMonthViewProps> = ({
             <AlertTriangle className="w-3 h-3 text-amber-500" />
             در انتظار سند
           </span>
-          <div className="mt-1 text-sm font-black text-amber-700 font-mono">
+                      <div className="mt-1 text-base font-black text-amber-700 tabular-nums">
             {formatCurrency(pendingTotal, currencyMode)}
           </div>
           <span className="text-[10px] text-slate-400">
@@ -858,13 +858,13 @@ export const PayrollMonthView: React.FC<PayrollMonthViewProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className="p-3 text-center font-mono text-slate-600">
+                      <td className="p-3 text-center text-slate-600 tabular-nums">
                         {formatCurrency(row.employee.baseSalary, currencyMode)}
                       </td>
                       <td className="p-3 text-center">
                         {row.hasTransactions ? (
                           <div className="inline-flex flex-col items-center gap-0.5">
-                            <span className="font-mono font-bold text-slate-900">
+                            <span className="font-bold text-slate-900 tabular-nums">
                               {formatCurrency(row.amount, currencyMode)}
                             </span>
                             <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-full">
@@ -874,7 +874,7 @@ export const PayrollMonthView: React.FC<PayrollMonthViewProps> = ({
                           </div>
                         ) : row.manualOnly ? (
                           <div className="inline-flex flex-col items-center gap-0.5">
-                            <span className="font-mono font-bold text-amber-800">
+                            <span className="font-bold text-amber-800 tabular-nums">
                               {formatCurrency(row.amount, currencyMode)}
                             </span>
                             <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded">
@@ -885,12 +885,12 @@ export const PayrollMonthView: React.FC<PayrollMonthViewProps> = ({
                           <span className="text-slate-300">—</span>
                         )}
                       </td>
-                      <td className="p-3 text-center font-mono text-slate-600">
+                      <td className="p-3 text-center text-slate-600 tabular-nums">
                         {row.bonus > 0 ? formatCurrency(row.bonus, currencyMode) : '—'}
                       </td>
                       <td className="p-3 text-center">
                         <span
-                          className={`font-mono font-black ${
+                          className={`font-black tabular-nums ${
                             status === 'paid'
                               ? 'text-emerald-800'
                               : status === 'pending'
