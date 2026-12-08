@@ -6,6 +6,8 @@ import {
   TAB_META
 } from './components/Navbar';
 import { AuthScreen } from './components/AuthScreen';
+import { MfaChallengeScreen } from './components/MfaChallengeScreen';
+import { getAssuranceState, listTotpFactors, stepUpRequired } from './lib/mfa';
 import { lazyWithRetry } from './lib/lazyWithRetry';
 
 // Split the tabs and modals into their own chunks: the entry bundle stays small and
@@ -30,6 +32,7 @@ const ExportExcelModal = lazyWithRetry(() => import('./components/ExportExcelMod
 const TransactionModal = lazyWithRetry(() => import('./components/TransactionModal').then(module => ({ default: module.TransactionModal })));
 const BackupModal = lazyWithRetry(() => import('./components/BackupModal').then(module => ({ default: module.BackupModal })));
 const ChangePasswordModal = lazyWithRetry(() => import('./components/ChangePasswordModal').then(module => ({ default: module.ChangePasswordModal })));
+const MfaSettingsModal = lazyWithRetry(() => import('./components/MfaSettingsModal').then(module => ({ default: module.MfaSettingsModal })));
 
 import { 
   ActiveTab, 
@@ -207,6 +210,31 @@ export default function App() {
     lastAuthUserId.current = uid;
   }, [currentAppUser]);
 
+  // A restored session can still be password-only (AAL1) after MFA enrolment in
+  // another tab; block the app until a code upgrades it to AAL2.
+  useEffect(() => {
+    let alive = true;
+    if (!currentAppUser) {
+      setMfaGateFactorId(null);
+      return () => { alive = false; };
+    }
+    void (async () => {
+      try {
+        const assurance = await getAssuranceState();
+        if (!alive) return;
+        if (!stepUpRequired(assurance)) {
+          setMfaGateFactorId(null);
+          return;
+        }
+        const factors = await listTotpFactors();
+        if (alive && factors.length) setMfaGateFactorId(factors[0].id);
+      } catch {
+        /* the API guard still rejects AAL1 admin calls if this check fails */
+      }
+    })();
+    return () => { alive = false; };
+  }, [currentAppUser?.id]);
+
 
   // ۱. مدیریت داده‌های مالی با Custom Hook
   const {
@@ -310,6 +338,8 @@ export default function App() {
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [isMfaSettingsOpen, setIsMfaSettingsOpen] = useState(false);
+  const [mfaGateFactorId, setMfaGateFactorId] = useState<string | null>(null);
 
   // یادآور دوره‌ای بک‌آپ
   useEffect(()=>{updateDocumentFavicon(currentAppUser ? companyLogo : null);},[currentAppUser,companyLogo]);
@@ -372,6 +402,20 @@ export default function App() {
     );
   }
 
+  if (mfaGateFactorId) {
+    return (
+      <MfaChallengeScreen
+        factorId={mfaGateFactorId}
+        email={user?.email}
+        onVerified={() => window.location.reload()}
+        onCancel={() => {
+          setMfaGateFactorId(null);
+          void handleLogout();
+        }}
+      />
+    );
+  }
+
   return (
     <>
     {sessionCheckError && <div className="bg-amber-100 text-amber-900 px-4 py-3 text-sm" dir="rtl" role="alert">
@@ -396,6 +440,7 @@ export default function App() {
         userEmail={user.email}
         onLogout={handleLogout}
         onOpenChangePassword={() => setIsChangePasswordOpen(true)}
+        onOpenMfaSettings={() => setIsMfaSettingsOpen(true)}
         fiscalYears={fiscalYears}
         currentUser={currentAppUser}
         companyLogo={companyLogo}
@@ -523,6 +568,7 @@ export default function App() {
           userEmail={user.email}
           onLogout={handleLogout}
           onOpenChangePassword={() => setIsChangePasswordOpen(true)}
+        onOpenMfaSettings={() => setIsMfaSettingsOpen(true)}
           fiscalYears={fiscalYears}
           currentUser={currentAppUser}
         />
@@ -920,6 +966,17 @@ export default function App() {
             salaryMatrix={salaryMatrix}
             members={members}
             loans={loans}
+            onShowToast={showToast}
+          />
+        </Suspense>
+      )}
+
+      {/* مودال احراز دو مرحله‌ای */}
+      {isMfaSettingsOpen && (
+        <Suspense fallback={null}>
+          <MfaSettingsModal
+            isOpen={isMfaSettingsOpen}
+            onClose={() => setIsMfaSettingsOpen(false)}
             onShowToast={showToast}
           />
         </Suspense>

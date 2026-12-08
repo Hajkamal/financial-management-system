@@ -1217,6 +1217,10 @@ async function requireAuth(req, res, next) {
     const actor = await loadAppUserByAuthId(verified.data.user.id);
     if (!actor || actor.status !== "active") fail("\u062D\u0633\u0627\u0628 \u0641\u0639\u0627\u0644 \u0648 \u0645\u062A\u0635\u0644 \u0628\u0647 \u0633\u0627\u0645\u0627\u0646\u0647 \u0644\u0627\u0632\u0645 \u0627\u0633\u062A.", 403);
     const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+    const factors = verified.data.user?.factors;
+    const hasVerifiedFactor = Array.isArray(factors) && factors.some((f) => f?.status === "verified");
+    if (process.env.REQUIRE_MFA_FOR_SUPER_ADMIN !== "false" && actor.role === "super_admin" && hasVerifiedFactor && claims.aal !== "aal2")
+      fail("\u0628\u0631\u0627\u06CC \u0627\u06CC\u0646 \u062D\u0633\u0627\u0628 \u0627\u062D\u0631\u0627\u0632 \u062F\u0648 \u0645\u0631\u062D\u0644\u0647\u200C\u0627\u06CC \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A\u061B \u0628\u0627 \u06A9\u062F \u0628\u0631\u0646\u0627\u0645\u0647 Authenticator \u062F\u0648\u0628\u0627\u0631\u0647 \u0648\u0627\u0631\u062F \u0634\u0648\u06CC\u062F.", 403);
     const issued = Math.max(0, ...(Array.isArray(claims.amr) ? claims.amr : []).filter((a) => ["password", "otp", "totp", "oauth", "sso/saml"].includes(a.method)).map((a) => Number(a.timestamp) || 0)) * 1e3;
     if (actor.sessionsValidAfter && issued <= new Date(actor.sessionsValidAfter).getTime()) fail("\u0646\u0634\u0633\u062A \u0644\u063A\u0648 \u0634\u062F\u0647 \u0627\u0633\u062A\u061B \u062F\u0648\u0628\u0627\u0631\u0647 \u0648\u0627\u0631\u062F \u0634\u0648\u06CC\u062F.", 401);
     const quota = await client.rpc("consume_api_quota");
@@ -1271,6 +1275,17 @@ function log(req, action) {
 function checkRevision(req, revision2) {
   if (req.get("If-Match") !== String(revision2)) fail("\u0627\u0637\u0644\u0627\u0639\u0627\u062A \u062A\u063A\u06CC\u06CC\u0631 \u06A9\u0631\u062F\u0647 \u0627\u0633\u062A\u061B \u062F\u0648\u0628\u0627\u0631\u0647 \u062F\u0631\u06CC\u0627\u0641\u062A \u06A9\u0646\u06CC\u062F.", 409);
 }
+function assertPrivilegeChangeAllowed(req, next, existing) {
+  const privilege = (u) => ({ role: String(u?.role || ""), manageUsers: u?.permissions?.canManageUsers === true });
+  const after = privilege(next), before = existing ? privilege(existing) : { role: "", manageUsers: false };
+  if (after.role === before.role && after.manageUsers === before.manageUsers) return;
+  if (req.actor?.role !== "super_admin") fail("\u062A\u063A\u06CC\u06CC\u0631 \u0646\u0642\u0634 \u06CC\u0627 \u0645\u062C\u0648\u0632 \u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0627\u0631\u0628\u0631\u0627\u0646 \u0641\u0642\u0637 \u0628\u0627 \u062D\u0633\u0627\u0628 super_admin \u0645\u062C\u0627\u0632 \u0627\u0633\u062A.", 403);
+  if (existing && existing.id === req.actor?.id) fail("\u062A\u063A\u06CC\u06CC\u0631 \u0646\u0642\u0634 \u06CC\u0627 \u0645\u062C\u0648\u0632 \u062D\u0633\u0627\u0628 \u0641\u0639\u0627\u0644 \u062E\u0648\u062F\u062A\u0627\u0646 \u0645\u062C\u0627\u0632 \u0646\u06CC\u0633\u062A.", 403);
+}
+function assertAdminTargetAllowed(req, target) {
+  if (!target) return;
+  if (target.role === "super_admin" && req.actor?.role !== "super_admin") fail("\u062D\u0630\u0641 \u062D\u0633\u0627\u0628 super_admin \u0641\u0642\u0637 \u062A\u0648\u0633\u0637 super_admin \u0645\u062C\u0627\u0632 \u0627\u0633\u062A.", 403);
+}
 function configuredWrites() {
   if (process.env.FINANCIAL_WRITES_ENABLED !== "true") fail("\u062B\u0628\u062A \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0647\u0646\u0648\u0632 \u0641\u0639\u0627\u0644 \u0646\u0634\u062F\u0647 \u0627\u0633\u062A.", 503);
 }
@@ -1299,6 +1314,7 @@ function installAccountRoutes(app2) {
       const db = await loadDatabase();
       checkRevision(req, db.revision);
       const existing = db.users.find((x) => x.id === u.id);
+      assertPrivilegeChangeAllowed(req, u, existing);
       if (existing && u.email !== existing.email) fail("\u062A\u063A\u06CC\u06CC\u0631 \u0627\u06CC\u0645\u06CC\u0644 \u062D\u0633\u0627\u0628 \u0627\u0632 \u0627\u06CC\u0646 \u0641\u0631\u0645 \u0645\u062C\u0627\u0632 \u0646\u06CC\u0633\u062A\u061B \u0647\u0648\u06CC\u062A Auth \u0628\u0627\u06CC\u062F \u062C\u062F\u0627 \u0628\u0627\u0632\u0628\u06CC\u0646\u06CC \u0634\u0648\u062F.");
       if (!existing && db.users.some((x) => x.email.toLowerCase() === u.email)) fail("\u0627\u06CC\u0645\u06CC\u0644 \u062A\u06A9\u0631\u0627\u0631\u06CC \u0627\u0633\u062A.");
       const admin = adminClient();
@@ -1344,6 +1360,7 @@ function installAccountRoutes(app2) {
       const db = await loadDatabase();
       checkRevision(req, db.revision);
       const target = db.users.find((u) => u.id === req.params.id);
+      assertAdminTargetAllowed(req, target);
       if (!target) fail("\u06A9\u0627\u0631\u0628\u0631 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.", 404);
       if (target.id === req.actor.id) fail("\u062D\u0630\u0641 \u062D\u0633\u0627\u0628 \u0641\u0639\u0627\u0644 \u062E\u0648\u062F\u062A\u0627\u0646 \u0645\u062C\u0627\u0632 \u0646\u06CC\u0633\u062A.");
       const result = await adminClient().rpc("save_user_profile", { p_row: { id: target.id }, p_auth_user_id: target.authUserId, p_delete: true, p_expected_revision: db.revision, p_actor_auth_id: req.actor.authUserId, p_actor_stamp: req.actor.profileStamp, p_encrypted_backup: encryptBackup(db), p_audit: log(req, "disable_user") });

@@ -24,6 +24,12 @@ export async function requireAuth(req:Request,res:Response,next:NextFunction) {
     if(!actor||actor.status!=='active') fail('حساب فعال و متصل به سامانه لازم است.',403);
     // Decode reserved claims only after validating the exact token with Auth.
     const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
+    // A verified TOTP factor makes AAL2 reachable; admin sessions must actually reach it.
+    // Checking the factor first means a fresh admin account can never be locked out before enrolment.
+    const factors=(verified!.data.user as any)?.factors;
+    const hasVerifiedFactor=Array.isArray(factors)&&factors.some((f:any)=>f?.status==='verified');
+    if(process.env.REQUIRE_MFA_FOR_SUPER_ADMIN!=='false'&&actor.role==='super_admin'&&hasVerifiedFactor&&claims.aal!=='aal2')
+      fail('برای این حساب احراز دو مرحله‌ای الزامی است؛ با کد برنامه Authenticator دوباره وارد شوید.',403);
     const issued=Math.max(0,...(Array.isArray(claims.amr)?claims.amr:[]).filter((a:any)=>['password','otp','totp','oauth','sso/saml'].includes(a.method)).map((a:any)=>Number(a.timestamp)||0))*1000;
     if(actor.sessionsValidAfter && issued<=new Date(actor.sessionsValidAfter).getTime()) fail('نشست لغو شده است؛ دوباره وارد شوید.',401);
     const quota=await client.rpc('consume_api_quota');
