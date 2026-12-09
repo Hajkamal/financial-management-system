@@ -468,10 +468,10 @@ export const MemberSalarySection: React.FC<MemberSalarySectionProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-[11px] text-slate-500">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-xs text-slate-500">
                 <span>
                   جمع کل سال:{' '}
-                  <strong className="text-slate-800 font-mono">
+                  <strong className="text-slate-800 text-[13px] tabular-nums">
                     {formatCurrency(annualSummary.grandTotal, currencyMode)}
                   </strong>
                 </span>
@@ -544,7 +544,7 @@ export const MemberSalarySection: React.FC<MemberSalarySectionProps> = ({
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-[11px] text-right border-collapse">
+                <table className="w-full text-[13px] text-right border-collapse">
                   <thead>
                     <tr className="bg-slate-50 text-slate-500 border-b border-slate-200">
                       <th className="p-2.5 text-right sticky right-0 bg-slate-50 z-20 min-w-[150px] border-l border-slate-200">
@@ -553,12 +553,12 @@ export const MemberSalarySection: React.FC<MemberSalarySectionProps> = ({
                       {PERSIAN_MONTHS.map((monthItem) => (
                         <th
                           key={monthItem.num}
-                          className="p-2 text-center min-w-[92px] border-l border-slate-200 font-bold"
+                          className="p-2 text-center min-w-[108px] border-l border-slate-200 font-bold"
                         >
                           {monthItem.name}
                         </th>
                       ))}
-                      <th className="p-2.5 text-center bg-slate-100 min-w-[110px] font-extrabold">
+                      <th className="p-2.5 text-center bg-slate-100 min-w-[126px] font-extrabold">
                         جمع سال
                       </th>
                     </tr>
@@ -615,12 +615,12 @@ export const MemberSalarySection: React.FC<MemberSalarySectionProps> = ({
                               ) : (
                                 <div className="flex flex-col items-center gap-0.5">
                                   {cell.salary > 0 && (
-                                    <span className="font-mono font-bold text-emerald-700">
+                                    <span className="text-[13px] leading-6 tabular-nums font-bold text-emerald-700">
                                       {formatNumber(cell.salary)}
                                     </span>
                                   )}
                                   {cell.withdrawal > 0 && (
-                                    <span className="font-mono font-bold text-amber-700">
+                                    <span className="text-[13px] leading-6 tabular-nums font-bold text-amber-700">
                                       {formatNumber(cell.withdrawal)}
                                     </span>
                                   )}
@@ -635,7 +635,7 @@ export const MemberSalarySection: React.FC<MemberSalarySectionProps> = ({
                           );
                         })}
 
-                        <td className="p-2.5 text-center font-mono font-black text-slate-900 bg-slate-50/70">
+                        <td className="p-2.5 text-center text-[13px] tabular-nums font-black text-slate-900 bg-slate-50/70">
                           {formatNumber(row.total)}
                         </td>
                       </tr>
@@ -650,12 +650,12 @@ export const MemberSalarySection: React.FC<MemberSalarySectionProps> = ({
                       {annualSummary.monthTotals.map((cell, index) => (
                         <td
                           key={index}
-                          className="p-2 text-center font-mono text-[10px] text-slate-200 border-l border-slate-800"
+                          className="p-2 text-center text-[12px] tabular-nums text-slate-200 border-l border-slate-800"
                         >
                           {formatNumber(cell.total)}
                         </td>
                       ))}
-                      <td className="p-2.5 text-center font-mono text-emerald-300 bg-slate-950">
+                      <td className="p-2.5 text-center text-[13px] tabular-nums text-emerald-300 bg-slate-950">
                         {formatNumber(annualSummary.grandTotal)}
                       </td>
                     </tr>
