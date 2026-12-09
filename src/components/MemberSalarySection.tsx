@@ -553,12 +553,12 @@ export const MemberSalarySection: React.FC<MemberSalarySectionProps> = ({
                       {PERSIAN_MONTHS.map((monthItem) => (
                         <th
                           key={monthItem.num}
-                          className="p-2 text-center min-w-[108px] border-l border-slate-200 font-bold"
+                          className="p-2 text-center min-w-[92px] border-l border-slate-200 font-bold"
                         >
                           {monthItem.name}
                         </th>
                       ))}
-                      <th className="p-2.5 text-center bg-slate-100 min-w-[126px] font-extrabold">
+                      <th className="p-2.5 text-center bg-slate-100 min-w-[110px] font-extrabold">
                         جمع سال
                       </th>
                     </tr>
